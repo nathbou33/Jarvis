@@ -1,0 +1,116 @@
+# Compile l'app iOS sur un Mac de GitHub, lance les tests du moteur et prend des captures
+# d'écran dans le simulateur (iPhone 6,9", format demandé par l'App Store).
+# Les captures et un rapport sont ajoutés au dépôt dans ios/screenshots et ios/ci.
+name: iOS
+
+on:
+  push:
+    branches: ['**']
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
+    runs-on: macos-15
+    timeout-minutes: 50
+    env:
+      BUNDLE_ID: com.nathbou33.boucle
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Choisir Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Tests du moteur (Swift Testing)
+        id: tests
+        working-directory: ios
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee ../ci-tests.log
+
+      - name: Compilation de l'app
+        id: build
+        working-directory: ios
+        run: |
+          set +e
+          xcodebuild -project Boucle.xcodeproj -scheme Boucle -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > ../ci-build.log 2>&1
+          status=$?
+          grep -E "(error|warning): " ../ci-build.log | sort -u | head -80 || true
+          grep -E "error: " ../ci-build.log | sort -u | head -40 | while read -r line; do echo "::error::$line"; done
+          tail -5 ../ci-build.log
+          exit $status
+
+      - name: Captures d'écran (simulateur)
+        id: shots
+        if: steps.build.outcome == 'success'
+        run: |
+          set -x
+          DEVICE=$(xcrun simctl list devices available | grep -E "iPhone 16 Pro Max \(" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          if [ -z "$DEVICE" ]; then DEVICE=$(xcrun simctl list devices available | grep -E "iPhone" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/'); fi
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl status_bar "$DEVICE" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          xcrun simctl install "$DEVICE" ios/build/Build/Products/Debug-iphonesimulator/Boucle.app
+          xcrun simctl privacy "$DEVICE" grant location "$BUNDLE_ID" || true
+          xcrun simctl location "$DEVICE" set 48.8708,2.3655 || true
+          mkdir -p ios/screenshots
+          shoot() {
+            xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" || true
+            xcrun simctl launch "$DEVICE" "$BUNDLE_ID" -BoucleDemo "$1"
+            sleep "$2"
+            xcrun simctl io "$DEVICE" screenshot "ios/screenshots/$3.png"
+          }
+          xcrun simctl ui "$DEVICE" appearance light
+          shoot plan 12 1-objectif
+          shoot results 35 2-parcours
+          shoot live 35 3-en-direct
+          shoot summary 35 4-bilan
+          xcrun simctl ui "$DEVICE" appearance dark
+          shoot results 35 5-parcours-sombre
+          ls -la ios/screenshots
+
+      - name: Rapport
+        if: always()
+        run: |
+          mkdir -p ios/ci
+          {
+            echo "# Compilation iOS"
+            echo
+            echo "- Commit : ${GITHUB_SHA}"
+            echo "- Xcode : $(xcodebuild -version | head -1)"
+            echo "- Tests du moteur : ${{ steps.tests.outcome }}"
+            echo "- Compilation : ${{ steps.build.outcome }}"
+            echo "- Captures : ${{ steps.shots.outcome }}"
+            echo
+            echo '## Erreurs de compilation'
+            echo '```'
+            grep -E "error: " ci-build.log 2>/dev/null | sort -u | head -60 || true
+            echo '```'
+            echo '## Avertissements'
+            echo '```'
+            grep -E "warning: " ci-build.log 2>/dev/null | grep -v "appintentsmetadataprocessor" | sort -u | head -40 || true
+            echo '```'
+            echo '## Tests'
+            echo '```'
+            grep -E "✘|✔ Test run|Test run with|error:" ci-tests.log 2>/dev/null | head -40 || true
+            echo '```'
+          } > ios/ci/report.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ios/ci ios/screenshots 2>/dev/null || true
+          git commit -m "CI iOS : rapport et captures d'écran [skip ci]" || exit 0
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}" || echo "push impossible (la branche a bougé)"
