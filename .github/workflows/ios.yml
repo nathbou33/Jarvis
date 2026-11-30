@@ -19,7 +19,13 @@ concurrency:
 jobs:
   build:
     if: ${{ !contains(github.event.head_commit.message, '[skip ci]') }}
-    runs-on: macos-15
+    # Les Mac arm64 de GitHub sont parfois saturés : on tente aussi un Mac Intel,
+    # le premier qui démarre suffit.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15-intel, macos-15]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 50
     env:
       BUNDLE_ID: com.nathbou33.boucle
@@ -91,6 +97,7 @@ jobs:
             echo "# Compilation iOS"
             echo
             echo "- Commit : ${GITHUB_SHA}"
+            echo "- Machine : ${{ matrix.runner }}"
             echo "- Xcode : $(xcodebuild -version | head -1)"
             echo "- Tests du moteur : ${{ steps.tests.outcome }}"
             echo "- Compilation : ${{ steps.build.outcome }}"
@@ -112,5 +119,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ios/ci ios/screenshots 2>/dev/null || true
-          git commit -m "CI iOS : rapport et captures d'écran [skip ci]" || exit 0
-          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}" || echo "push impossible (la branche a bougé)"
+          git commit -m "CI iOS (${{ matrix.runner }}) : rapport et captures d'écran [skip ci]" || exit 0
+          for i in 1 2 3; do
+            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}" && break
+            sleep 5
+          done || echo "push impossible (la branche a bougé)"
