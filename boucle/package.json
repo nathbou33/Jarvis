@@ -1,0 +1,11 @@
+{
+  "name": "boucle",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Génère des parcours de marche, course et vélo autour de chez toi selon ta distance, ton temps et ton allure.",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test tests/*.test.js"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Choisis ton sport, ta distance, ton temps ou ton allure : Boucle trace automatiquement un parcours autour de chez toi.">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111318" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Boucle">
+  <title>Boucle</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+    <defs>
+      <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></symbol>
+      <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+      <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+      <symbol id="i-hand" viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5M12 10V4a1.5 1.5 0 0 1 3 0v6M15 10V6a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6.5 7S5 17 5 14l-1.6-3a1.5 1.5 0 0 1 2.6-1.5L9 13"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+      <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+      <symbol id="i-loop" viewBox="0 0 24 24"><path d="M5 17c-2-3-1-8 3-10s9-1 11 3-1 9-5 9-5-3-3-5"/><circle cx="5" cy="17" r="2"/></symbol>
+      <symbol id="i-outback" viewBox="0 0 24 24"><path d="M4 9h14l-3-3M20 15H6l3 3"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+    </defs>
+  </svg>
+
+  <div id="map" aria-label="Carte"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 23c-4-4-3-12 3-14s13 0 13 7-6 9-10 8-5-4-3-6"/><circle cx="9" cy="23" r="3"/></svg>
+      <span>Boucle</span>
+    </div>
+    <button class="icon-btn" id="btn-library" type="button" aria-label="Mes parcours et activités">
+      <svg><use href="#i-list"/></svg>
+    </button>
+  </header>
+
+  <div class="map-tools">
+    <button class="icon-btn" id="btn-locate" type="button" aria-label="Me localiser">
+      <svg><use href="#i-locate"/></svg>
+    </button>
+    <button class="icon-btn" id="btn-layers" type="button" aria-label="Changer de fond de carte">
+      <svg><use href="#i-layers"/></svg>
+    </button>
+  </div>
+
+  <div class="pick-banner" id="pick-banner" hidden>
+    <span>Touche la carte pour placer le départ</span>
+    <button type="button" class="link-btn" id="btn-pick-cancel">Annuler</button>
+  </div>
+
+  <section class="sheet" id="sheet" aria-live="off">
+    <button class="sheet-handle" id="sheet-handle" type="button" aria-label="Réduire ou agrandir le panneau"><span></span></button>
+
+    <!-- ============ Planification ============ -->
+    <div class="view" id="view-plan">
+      <div class="start-row">
+        <span class="start-dot" aria-hidden="true"></span>
+        <div class="start-text">
+          <small>Départ</small>
+          <strong id="start-name">Recherche de ta position…</strong>
+        </div>
+        <button type="button" class="link-btn" id="btn-start-edit" aria-expanded="false" aria-controls="start-panel">Changer</button>
+      </div>
+
+      <div class="start-panel" id="start-panel" hidden>
+        <div class="search">
+          <svg class="search-icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="search-input" type="search" placeholder="Adresse, lieu, ville…" autocomplete="off" enterkeyhint="search" aria-label="Rechercher une adresse">
+          <ul class="search-results" id="search-results" role="listbox" hidden></ul>
+        </div>
+        <div class="chips">
+          <button type="button" class="chip" data-start="gps"><svg><use href="#i-pin"/></svg>Ma position</button>
+          <button type="button" class="chip" data-start="home"><svg><use href="#i-home"/></svg>Domicile</button>
+          <button type="button" class="chip" data-start="pick"><svg><use href="#i-hand"/></svg>Sur la carte</button>
+        </div>
+        <button type="button" class="link-btn small" id="btn-set-home">Définir ce départ comme domicile</button>
+      </div>
+
+      <div class="field-label">Sport</div>
+      <div class="segmented" id="sport-seg" role="radiogroup" aria-label="Sport">
+        <button type="button" role="radio" data-sport="walk"><span class="emoji" aria-hidden="true">🚶</span>Marche</button>
+        <button type="button" role="radio" data-sport="run"><span class="emoji" aria-hidden="true">🏃</span>Course</button>
+        <button type="button" role="radio" data-sport="bike"><span class="emoji" aria-hidden="true">🚴</span>Vélo</button>
+      </div>
+
+      <div class="field-label">Objectif <span class="field-help">remplis deux valeurs, la troisième se calcule</span></div>
+      <div class="targets">
+        <div class="target" data-field="distance">
+          <label for="in-distance">Distance <span class="auto-badge">auto</span></label>
+          <div class="t-input">
+            <input id="in-distance" type="text" inputmode="decimal" autocomplete="off" maxlength="5">
+            <span class="unit">km</span>
+          </div>
+        </div>
+        <div class="target" data-field="duration">
+          <label for="in-dur-h">Durée <span class="auto-badge">auto</span></label>
+          <div class="t-input">
+            <input id="in-dur-h" type="text" inputmode="numeric" autocomplete="off" maxlength="2" aria-label="Heures">
+            <span class="unit">h</span>
+            <input id="in-dur-m" type="text" inputmode="numeric" autocomplete="off" maxlength="2" aria-label="Minutes">
+            <span class="unit">min</span>
+          </div>
+        </div>
+        <div class="target" data-field="pace">
+          <label for="in-pace-min"><span id="pace-label">Allure</span> <span class="auto-badge">auto</span></label>
+          <div class="t-input" id="pace-pace">
+            <input id="in-pace-min" type="text" inputmode="numeric" autocomplete="off" maxlength="2" aria-label="Minutes par kilomètre">
+            <span class="unit">:</span>
+            <input id="in-pace-sec" type="text" inputmode="numeric" autocomplete="off" maxlength="2" aria-label="Secondes par kilomètre">
+            <span class="unit">/km</span>
+          </div>
+          <div class="t-input" id="pace-speed" hidden>
+            <input id="in-speed" type="text" inputmode="decimal" autocomplete="off" maxlength="4" aria-label="Vitesse en km/h">
+            <span class="unit">km/h</span>
+          </div>
+          <span class="t-alt" id="pace-alt"></span>
+        </div>
+      </div>
+      <p class="warn" id="targets-warn" hidden></p>
+
+      <div class="field-label">Type de parcours</div>
+      <div class="segmented compact" id="type-seg" role="radiogroup" aria-label="Type de parcours">
+        <button type="button" role="radio" data-type="loop"><svg><use href="#i-loop"/></svg>Boucle</button>
+        <button type="button" role="radio" data-type="outback"><svg><use href="#i-outback"/></svg>Aller-retour</button>
+      </div>
+
+      <button type="button" class="btn primary block" id="btn-generate">
+        <span class="btn-label">Tracer mes parcours</span>
+        <span class="btn-progress" aria-hidden="true"></span>
+      </button>
+    </div>
+
+    <!-- ============ Propositions ============ -->
+    <div class="view" id="view-results" hidden>
+      <div class="view-head">
+        <button type="button" class="icon-btn flat" id="btn-back" aria-label="Modifier l'objectif"><svg><use href="#i-back"/></svg></button>
+        <div class="view-title">
+          <h2 id="results-title">Parcours proposés</h2>
+          <p id="results-sub"></p>
+        </div>
+        <button type="button" class="icon-btn flat" id="btn-regen" aria-label="Proposer d'autres parcours"><svg><use href="#i-refresh"/></svg></button>
+      </div>
+
+      <div class="variants" id="variants" role="radiogroup" aria-label="Parcours"></div>
+
+      <div class="elev" id="elev">
+        <div class="elev-head"><span>Profil</span><span id="elev-info"></span></div>
+        <div class="elev-chart" id="elev-chart"></div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn primary grow" id="btn-go"><svg><use href="#i-play"/></svg>Démarrer</button>
+        <button type="button" class="btn secondary" id="btn-save" aria-label="Enregistrer le parcours"><svg><use href="#i-bookmark"/></svg><span class="hide-xs">Enregistrer</span></button>
+        <button type="button" class="btn secondary" id="btn-gpx" aria-label="Exporter en GPX"><svg><use href="#i-download"/></svg>GPX</button>
+      </div>
+    </div>
+
+    <!-- ============ En direct ============ -->
+    <div class="view" id="view-live" hidden>
+      <div class="live-alert" id="live-alert" role="alert" hidden></div>
+      <div class="live-top">
+        <div class="live-clock" id="live-time">00:00</div>
+        <div class="live-state" id="live-state">En cours</div>
+      </div>
+      <div class="live-grid">
+        <div class="stat"><strong id="live-dist">0,00</strong><small>km</small></div>
+        <div class="stat"><strong id="live-pace">–:––</strong><small id="live-pace-label">allure moy.</small></div>
+        <div class="stat"><strong id="live-delta">±0:00</strong><small id="live-delta-label">vs objectif</small></div>
+      </div>
+      <div class="progress" aria-hidden="true"><div class="progress-bar" id="live-progress"></div></div>
+      <div class="live-sub"><span id="live-remaining"></span><span id="live-eta"></span></div>
+      <div class="actions">
+        <button type="button" class="btn secondary grow" id="btn-pause"><svg><use href="#i-pause"/></svg><span>Pause</span></button>
+        <button type="button" class="btn danger grow" id="btn-stop"><svg><use href="#i-stop"/></svg>Terminer</button>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="voice-toggle">
+        <span class="toggle-track" aria-hidden="true"></span>
+        <svg aria-hidden="true"><use href="#i-sound"/></svg>
+        Annonces vocales
+      </label>
+    </div>
+
+    <!-- ============ Bilan ============ -->
+    <div class="view" id="view-summary" hidden>
+      <div class="view-head">
+        <button type="button" class="icon-btn flat" id="btn-summary-close" aria-label="Fermer le bilan"><svg><use href="#i-close"/></svg></button>
+        <div class="view-title">
+          <h2 id="summary-title">Bravo !</h2>
+          <p id="summary-sub"></p>
+        </div>
+      </div>
+      <div class="summary-grid" id="summary-grid"></div>
+      <div class="splits" id="summary-splits"></div>
+      <div class="actions">
+        <button type="button" class="btn primary grow" id="btn-summary-gpx"><svg><use href="#i-download"/></svg>GPX pour Strava</button>
+        <button type="button" class="btn secondary" id="btn-summary-delete" aria-label="Supprimer l'activité"><svg><use href="#i-trash"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Bibliothèque ============ -->
+  <div class="drawer-backdrop" id="library-backdrop" hidden></div>
+  <aside class="drawer" id="library" aria-label="Mes parcours et activités" hidden>
+    <div class="drawer-head">
+      <div class="segmented compact" id="library-tabs" role="tablist">
+        <button type="button" role="tab" data-tab="routes" aria-selected="true">Parcours</button>
+        <button type="button" role="tab" data-tab="activities" aria-selected="false">Activités</button>
+      </div>
+      <button type="button" class="icon-btn flat" id="btn-library-close" aria-label="Fermer"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <ul class="lib-list" id="library-list"></ul>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="js/geo.js"></script>
+  <script src="js/calc.js"></script>
+  <script src="js/routing.js"></script>
+  <script src="js/tracker.js"></script>
+  <script src="js/gpx.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
