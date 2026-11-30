@@ -81,7 +81,11 @@ jobs:
             xcrun simctl io "$DEVICE" screenshot "ios/screenshots/$3.png"
           }
           xcrun simctl ui "$DEVICE" appearance light
-          shoot plan 12 1-objectif
+          # premier lancement à blanc : le simulateur met du temps à ouvrir une app neuve
+          xcrun simctl launch "$DEVICE" "$BUNDLE_ID" -BoucleDemo plan
+          sleep 30
+          xcrun simctl io "$DEVICE" screenshot ios/screenshots/0-ecran-accueil-tmp.png && rm ios/screenshots/0-ecran-accueil-tmp.png
+          shoot plan 15 1-objectif
           shoot results 35 2-parcours
           shoot live 35 3-en-direct
           shoot summary 35 4-bilan
@@ -90,7 +94,8 @@ jobs:
           ls -la ios/screenshots
 
       - name: Rapport
-        if: always()
+        # pas de rapport pour une compilation annulée (remplacée par un envoi plus récent)
+        if: ${{ !cancelled() }}
         run: |
           # si l'autre Mac a déjà publié le rapport de ce commit, on s'arrête là
           git fetch -q origin "${GITHUB_REF_NAME}" || true
@@ -121,11 +126,18 @@ jobs:
             grep -E "✘|✔ Test run|Test run with|error:" ci-tests.log 2>/dev/null | head -40 || true
             echo '```'
           } > ios/ci/report.md
+          # on repart de la dernière version de la branche et on y dépose nos fichiers tels quels
+          OUT=$(mktemp -d)
+          cp -R ios/ci "$OUT/ci"
+          [ "${{ steps.shots.outcome }}" = "success" ] && cp -R ios/screenshots "$OUT/screenshots"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ios/ci ios/screenshots 2>/dev/null || true
-          git commit -m "CI iOS (${{ matrix.runner }}) : rapport et captures d'écran [skip ci]" || exit 0
           for i in 1 2 3; do
-            git pull --rebase -X theirs origin "${GITHUB_REF_NAME}" && git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}" && break
+            git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --hard "origin/${GITHUB_REF_NAME}"
+            mkdir -p ios && rm -rf ios/ci && cp -R "$OUT/ci" ios/ci
+            if [ -d "$OUT/screenshots" ]; then mkdir -p ios/screenshots && cp "$OUT"/screenshots/*.png ios/screenshots/; fi
+            git add ios/ci ios/screenshots 2>/dev/null || true
+            git commit -q -m "CI iOS (${{ matrix.runner }}) : rapport et captures d'écran [skip ci]" || exit 0
+            git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}" && break
             sleep 5
-          done || echo "push impossible (la branche a bougé)"
+          done
