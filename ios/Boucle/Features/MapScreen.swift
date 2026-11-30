@@ -2,6 +2,9 @@ import SwiftUI
 import MapKit
 
 enum Theme {
+    /// Couleur de la marque, lue dans le catalogue : sur la carte, `Theme.accent`
+    /// retomberait sur le bleu système.
+    static let accent = Color("AccentColor")
     /// Trace enregistrée pendant l'activité.
     static let track = Color(red: 1, green: 0.42, blue: 0.17)
     static let routeStyle = StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)
@@ -32,12 +35,12 @@ struct MapScreen: View {
                     MapPolyline(coordinates: route.coords.map(\.cl))
                         .stroke(Color.white, style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
                     MapPolyline(coordinates: route.coords.map(\.cl))
-                        .stroke(Color.accentColor.opacity(model.phase == .live ? 0.7 : 1), style: Theme.routeStyle)
+                        .stroke(Theme.accent.opacity(model.phase == .live ? 0.7 : 1), style: Theme.routeStyle)
                 }
 
                 if model.phase == .summary, let planned = model.summary?.route, planned.count > 1 {
                     MapPolyline(coordinates: planned.map(\.cl))
-                        .stroke(Color.accentColor.opacity(0.35), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                        .stroke(Theme.accent.opacity(0.35), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
                 }
 
                 if model.trackCoordinates.count > 1 {
@@ -49,7 +52,7 @@ struct MapScreen: View {
                     Annotation("", coordinate: mark.coordinate.cl, anchor: .center) {
                         Image(systemName: "chevron.up")
                             .font(.system(size: 12, weight: .black))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(Theme.accent)
                             .shadow(color: .white, radius: 1)
                             .shadow(color: .white, radius: 1)
                             .rotationEffect(.degrees(mark.bearing))
@@ -149,7 +152,7 @@ struct KmBadge: View {
             .foregroundStyle(.black)
             .frame(width: 22, height: 22)
             .background(Circle().fill(.white))
-            .overlay(Circle().stroke(Color.accentColor, lineWidth: 2))
+            .overlay(Circle().stroke(Theme.accent, lineWidth: 2))
             .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
     }
 }
@@ -162,7 +165,7 @@ struct StartPin: View {
             .font(.system(size: 13, weight: .bold))
             .foregroundStyle(.white)
             .frame(width: 32, height: 32)
-            .background(Circle().fill(Color.accentColor))
+            .background(Circle().fill(Theme.accent))
             .overlay(Circle().stroke(.white, lineWidth: 3))
             .shadow(color: .black.opacity(0.3), radius: 4, y: 2)
             .accessibilityLabel(isHome ? "Départ : domicile" : "Départ")

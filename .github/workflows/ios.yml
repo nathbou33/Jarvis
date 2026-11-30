@@ -92,6 +92,11 @@ jobs:
       - name: Rapport
         if: always()
         run: |
+          # si l'autre Mac a déjà publié le rapport de ce commit, on s'arrête là
+          git fetch -q origin "${GITHUB_REF_NAME}" || true
+          if git show "origin/${GITHUB_REF_NAME}:ios/ci/report.md" 2>/dev/null | grep -q "${GITHUB_SHA}"; then
+            echo "Rapport déjà publié pour ${GITHUB_SHA}"; exit 0
+          fi
           mkdir -p ios/ci
           {
             echo "# Compilation iOS"
