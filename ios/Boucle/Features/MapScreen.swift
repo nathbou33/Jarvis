@@ -2,7 +2,7 @@ import SwiftUI
 import MapKit
 
 enum Theme {
-    /// Couleur de la marque, lue dans le catalogue : sur la carte, `Theme.accent`
+    /// Couleur de la marque, lue dans le catalogue : sur la carte, `Color.accentColor`
     /// retomberait sur le bleu système.
     static let accent = Color("AccentColor")
     /// Trace enregistrée pendant l'activité.
