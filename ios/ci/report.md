@@ -1,11 +1,11 @@
 # Compilation iOS
 
-- Commit : 4810b6776c67fc1368dd67746b6ff6b712b851e3
+- Commit : dc4cc8d32d9480ab125de9ee492323bedbac5071
 - Machine : macos-15-intel
 - Xcode : Xcode 16.4
-- Tests du moteur : success
-- Compilation : success
-- Captures : success
+- Tests du moteur : cancelled
+- Compilation : skipped
+- Captures : skipped
 
 ## Erreurs de compilation
 ```
@@ -15,6 +15,4 @@
 ```
 ## Tests
 ```
-✘ Test "vrais serveurs : boucle de 6 km et profil" skipped.
-✔ Test run with 18 tests passed after 0.008 seconds.
 ```
