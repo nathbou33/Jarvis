@@ -1,0 +1,204 @@
+import Foundation
+import CoreLocation
+
+/// Suivi en direct, fin d'activité, records et badges gagnés.
+extension AppModel {
+    var voiceEnabled: Bool {
+        get { settings.voice }
+        set {
+            settings.voice = newValue
+            speaker.isEnabled = newValue
+            saveSettings()
+            if newValue { speaker.say("Annonces vocales activées.") }
+        }
+    }
+
+    func startLive() {
+        guard let route = selectedRoute, let plan else { return }
+        var tracker = Tracker(route: route.coords, targetSpeedKmh: plan.speedKmh, splitKm: plan.sport.splitKm)
+        tracker.start(at: Date())
+        begin(LiveSession(tracker: tracker, plan: plan, route: route))
+        speaker.say("C’est parti ! \(spoken(route.distance)) à parcourir.")
+    }
+
+    func resumePending() {
+        guard let snapshot = pendingResume else { return }
+        pendingResume = nil
+        tab = .map
+        begin(LiveSession(tracker: snapshot.tracker, plan: snapshot.plan, route: snapshot.route))
+    }
+
+    func discardPending() {
+        pendingResume = nil
+        store.remove(.live)
+    }
+
+    func begin(_ session: LiveSession) {
+        live = session
+        plan = session.plan
+        routes = [session.route]
+        selectedID = session.route.id
+        hoverAlong = nil
+        phase = .live
+        location.onUpdate = { [weak self] l in self?.handle(l) }
+        location.onError = { [weak self] e in self?.handleLocationError(e) }
+        location.startTracking()
+        camera = CameraRequest(kind: .follow)
+        persistLive(force: true)
+    }
+
+    private func handle(_ l: CLLocation) {
+        guard var session = live else { return }
+        let c = Coordinate(l.coordinate)
+        userLocation = c
+        session.lastFix = Date()
+        let fix = Fix(coordinate: c, accuracy: l.horizontalAccuracy, altitude: l.verticalAccuracy >= 0 ? l.altitude : nil, time: l.timestamp)
+        let events = session.tracker.add(fix)
+
+        if session.tracker.isOffRoute && !session.offAlerted {
+            session.offAlerted = true
+            speaker.say("Attention, tu t’éloignes du parcours.")
+        } else if !session.tracker.isOffRoute && session.offAlerted && session.tracker.offRoute < Tracker.offRouteLimit * 0.6 {
+            session.offAlerted = false
+        }
+        let s = session.tracker.stats(at: Date())
+        if !session.finishAlerted, let progress = s.progress, progress > 0.985, s.distance > session.route.distance * 0.8 {
+            session.finishAlerted = true
+            speaker.say("Parcours terminé, bravo ! Tu peux arrêter l’enregistrement.")
+            show("Parcours bouclé ! Appuie sur « Terminer » pour enregistrer.")
+        }
+        live = session
+        for e in events { announce(e) }
+        persistLive()
+    }
+
+    private func handleLocationError(_ error: Error) {
+        guard var session = live else { return }
+        if let e = error as? LocationError, e == .denied {
+            show("Sans accès à ta position, impossible de suivre l’activité. Autorise la localisation dans Réglages.", error: true)
+            return
+        }
+        let now = Date()
+        // on ne prévient qu'après 20 s sans position, et pas plus d'une fois par minute
+        guard !session.tracker.isPaused,
+              now.timeIntervalSince(session.lastFix ?? session.tracker.startedAt ?? now) > 20,
+              now.timeIntervalSince(session.gpsWarnedAt) > 60 else { return }
+        session.gpsWarnedAt = now
+        live = session
+        show("Signal GPS faible… reste à découvert si possible.", error: true)
+    }
+
+    func spoken(_ meters: Double) -> String {
+        Format.distance(meters, digits: meters < 10_000 ? 1 : 0).replacingOccurrences(of: ",", with: " virgule ").replacingOccurrences(of: "km", with: "kilomètres")
+    }
+
+    private func announce(_ e: SplitEvent) {
+        guard let session = live else { return }
+        splitCount += 1
+        let s = session.tracker.stats(at: Date())
+        let km = Int(e.km.rounded())
+        var text = "\(km) kilomètre\(km > 1 ? "s" : ""). "
+        if session.plan.sport.usesPace {
+            let lap = Int((e.seconds / (session.tracker.splitEvery / 1000)).rounded())
+            text += "Dernier kilomètre en \(lap / 60) minutes \(lap % 60 > 0 ? String(lap % 60) : ""). "
+        } else {
+            text += "Vitesse moyenne \(Format.speed(s.averageSpeed * 3.6).replacingOccurrences(of: ",", with: " virgule ")) kilomètres heure. "
+        }
+        if abs(s.delta) < 5 {
+            text += "Pile dans l’objectif."
+        } else {
+            text += Format.spokenDuration(s.delta) + (s.delta > 0 ? " de retard." : " d’avance.")
+        }
+        speaker.say(text)
+    }
+
+    func liveStats(at date: Date) -> LiveStats? { live?.tracker.stats(at: date) }
+
+    var isPaused: Bool { live?.tracker.isPaused ?? false }
+
+    func togglePause() {
+        guard var session = live else { return }
+        if session.tracker.isPaused {
+            session.tracker.resume(at: Date())
+            speaker.say("Reprise.")
+        } else {
+            session.tracker.pause(at: Date())
+            speaker.say("Pause.")
+        }
+        live = session
+        persistLive(force: true)
+    }
+
+    /// Sauvegarde l'activité en cours (au plus toutes les 10 s, sauf si `force`).
+    func persistLive(force: Bool = false) {
+        guard var session = live, !isDemo else { return }
+        let now = Date()
+        guard force || now.timeIntervalSince(session.lastPersist) >= 10 else { return }
+        session.lastPersist = now
+        live = session
+        store.save(LiveSnapshot(plan: session.plan, route: session.route, tracker: session.tracker), to: .live)
+    }
+
+    func finishLive() {
+        guard var session = live else { return }
+        location.stopTracking()
+        live = nil
+        store.remove(.live)
+        let now = Date()
+        if session.tracker.isPaused { session.tracker.resume(at: now) }
+        let s = session.tracker.stats(at: now)
+        guard session.tracker.distance >= 50, session.tracker.points.count >= 2 else {
+            show("Activité trop courte : elle n’a pas été enregistrée.")
+            backToPlan()
+            return
+        }
+        var activity = Activity(
+            date: session.tracker.startedAt ?? now,
+            sport: session.plan.sport,
+            duration: s.elapsed.rounded(),
+            distance: session.tracker.distance.rounded(),
+            targetSpeedKmh: session.plan.speedKmh,
+            splitKm: session.plan.sport.splitKm,
+            splits: session.tracker.splits,
+            points: session.tracker.points,
+            route: Geo.simplify(session.route.coords, tolerance: 3),
+            gearID: defaultGear(for: session.plan.sport)?.id
+        )
+        activity.analyze()
+        record(activity)
+        speaker.say(finishSpeech(for: activity))
+        showSummary(activity)
+    }
+
+    /// Ajoute l'activité à l'historique et calcule records et badges gagnés.
+    func record(_ activity: Activity) {
+        let previous = activities
+        summaryRecords = Records.improvements(by: activity, previous: previous)
+        summaryBadges = Badges.newlyUnlocked(by: activity, previous: previous, context: badgeContext)
+        activities.insert(activity, at: 0)
+        activities.sort { $0.date > $1.date }
+        if !persist(activities, to: .activities) {
+            show("Stockage plein : exporte l’activité en GPX.", error: true)
+        }
+    }
+
+    private func finishSpeech(for a: Activity) -> String {
+        var text = "Activité terminée. \(spoken(a.distance)) en \(Format.spokenDuration(a.duration))."
+        if let best = summaryRecords.filter({ $0.previous != nil }).max(by: { $0.seconds < $1.seconds }) {
+            text += " Nouveau record personnel sur \(best.label.replacingOccurrences(of: "km", with: "kilomètres")) !"
+        }
+        if let badge = summaryBadges.first { text += " Badge débloqué : \(badge.title)." }
+        return text
+    }
+
+    func showSummary(_ activity: Activity) {
+        summary = activity
+        routes = []
+        selectedID = nil
+        phase = .summary
+        tab = .map
+        camera = CameraRequest(kind: .fit(activity.points.map(\.coordinate)))
+    }
+
+    func closeSummary() { backToPlan() }
+}

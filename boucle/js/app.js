@@ -1,4 +1,4 @@
-/* Boucle — interface */
+/* Lacet (web) — interface */
 (function () {
   'use strict';
 

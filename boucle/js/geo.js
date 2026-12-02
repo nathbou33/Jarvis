@@ -1,4 +1,4 @@
-/* Boucle — outils de géométrie (coordonnées [lat, lng], distances en mètres) */
+/* Lacet (web) — outils de géométrie (coordonnées [lat, lng], distances en mètres) */
 (function (root, factory) {
   var mod = factory();
   if (typeof module === 'object' && module.exports) module.exports = mod;

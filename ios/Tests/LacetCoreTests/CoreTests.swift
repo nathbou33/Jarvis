@@ -1,0 +1,396 @@
+import Foundation
+import Testing
+@testable import LacetCore
+
+let paris = Coordinate(48.8566, 2.3522)
+let lyon = Coordinate(45.764, 4.8357)
+
+// MARK: - Objectif et formats
+
+@Test("la troisième valeur se déduit des deux autres") func test01() {
+    var t = Target(distanceKm: 10, speedKmh: 10)
+    #expect(t.computed == .duration)
+    #expect(Int(t.durationSec.rounded()) == 3600)
+
+    t.set(.pace, 12)                  // allure + distance → durée recalculée
+    #expect(Int(t.durationSec.rounded()) == 3000)
+
+    t.set(.duration, 2700)            // 45 min à 12 km/h → distance recalculée
+    #expect(t.computed == .distance)
+    #expect(abs(t.distanceKm - 9) < 1e-9)
+
+    t.set(.distance, 21.1)            // distance + durée → allure recalculée
+    t.set(.duration, 6300)
+    #expect(t.computed == .pace)
+    #expect(abs(t.speedKmh - 12.057) < 0.001)
+}
+
+@Test("changer de sport garde la distance") func test02() {
+    var t = Target(distanceKm: 8, speedKmh: 10)
+    t.switchSport(speedKmh: 20)
+    #expect(t.distanceKm == 8)
+    #expect(Int(t.durationSec.rounded()) == 1440)
+}
+
+@Test("formats à la française") func test03() {
+    #expect(Format.pace(330) == "5:30")
+    #expect(Format.pace(Format.paceFromSpeed(12)) == "5:00")
+    #expect(Format.speed(18.46) == "18,5")
+    #expect(Format.speed(20) == "20")
+    #expect(Format.distance(850) == "850 m")
+    #expect(Format.distance(5240) == "5,24 km")
+    #expect(Format.distance(42195, digits: 1) == "42,2 km")
+    #expect(Format.duration(2700) == "45 min")
+    #expect(Format.duration(3900) == "1 h 05")
+    #expect(Format.clock(3930) == "1:05:30")
+    #expect(Format.clock(332) == "05:32")
+    #expect(Format.gap(-65) == "1:05")
+    #expect(Format.parse("5,5") == 5.5)
+    #expect(Format.parse("") == nil)
+    #expect(Format.parse("abc") == nil)
+    #expect(Format.spokenDuration(83) == "1 minute 23 secondes")
+    #expect(Format.plausibility(.run, speedKmh: 11) == nil)
+    #expect(Format.plausibility(.walk, speedKmh: 15)?.contains("rapide") == true)
+}
+
+// MARK: - Géométrie
+
+@Test("distances et caps") func test04() {
+    let d = Geo.distance(paris, lyon)
+    #expect(d > 390_000 && d < 395_000)
+    let p = Geo.destination(paris, bearing: 90, distance: 1000)
+    #expect(abs(Geo.distance(paris, p) - 1000) < 0.5)
+    #expect(abs(Geo.bearing(paris, p) - 90) < 0.1)
+    #expect(Geo.compassName(44) == "le nord-est")
+}
+
+@Test("supprime les culs-de-sac mais garde la boucle") func test05() {
+    let a = paris
+    let b = Geo.destination(a, bearing: 0, distance: 500)
+    let c = Geo.destination(b, bearing: 90, distance: 500)
+    let spur = Geo.destination(c, bearing: 90, distance: 200)
+    let d = Geo.destination(c, bearing: 180, distance: 500)
+    #expect(Geo.removeBacktracks([a, b, c, spur, c, d, a]) == [a, b, c, d, a])
+    let lollipop = [a, b, c, d, b, a]
+    #expect(Geo.removeBacktracks(lollipop) == lollipop)
+}
+
+@Test("projection, découpe et simplification") func test06() {
+    let line = [paris, Geo.destination(paris, bearing: 90, distance: 1000), Geo.destination(paris, bearing: 90, distance: 2000)]
+    let cum = Geo.cumulative(line)
+    let off = Geo.destination(Geo.destination(paris, bearing: 90, distance: 1500), bearing: 0, distance: 30)
+    let near = Geo.nearest(on: line, cumulative: cum, to: off)
+    #expect(abs(near.along - 1500) < 2)
+    #expect(abs(near.distance - 30) < 1)
+    #expect(abs(Geo.length(Geo.slice(line, length: 1250)) - 1250) < 0.5)
+    #expect(Geo.resample(line, count: 5).count == 5)
+    #expect(Geo.simplify(line, tolerance: 1).count == 2)
+    let b = Geo.destination(paris, bearing: 0, distance: 1000)
+    #expect(Geo.overlapRatio([paris, b, paris]) > 0.99)
+}
+
+// MARK: - Génération de parcours (serveur simulé)
+
+/// Faux OSRM : relie les points en ligne droite avec un détour, comme de vraies rues.
+struct FakeOSRM: HTTPClient {
+    func get(_ url: URL) async throws -> (Data, Int) {
+        let s = url.absoluteString
+        let part = s.components(separatedBy: "/driving/")[1].components(separatedBy: "?")[0]
+        let pts = part.split(separator: ";").map { pair -> Coordinate in
+            let v = pair.split(separator: ",").map { Double($0)! }
+            return Coordinate(v[1], v[0])
+        }
+        var coords: [Coordinate] = []
+        for i in 0..<(pts.count - 1) {
+            let a = pts[i], b = pts[i + 1]
+            let mid = Geo.destination(Coordinate((a.lat + b.lat) / 2, (a.lng + b.lng) / 2),
+                                      bearing: (Geo.bearing(a, b) + 90).truncatingRemainder(dividingBy: 360),
+                                      distance: Geo.distance(a, b) * 0.42)
+            coords += [a, mid]
+        }
+        coords.append(pts[pts.count - 1])
+        let json = #"{"code":"Ok","routes":[{"geometry":{"coordinates":["# +
+            coords.map { "[\($0.lng),\($0.lat)]" }.joined(separator: ",") + "]}}]}"
+        return (Data(json.utf8), 200)
+    }
+}
+
+struct NoRouteServer: HTTPClient {
+    func get(_ url: URL) async throws -> (Data, Int) { (Data(#"{"code":"NoRoute"}"#.utf8), 400) }
+}
+
+@Test("une boucle converge vers la distance demandée") func test07() async throws {
+    let gen = RouteGenerator(client: FakeOSRM())
+    let r = try await gen.loop(start: lyon, target: 10_000, profile: .foot, bearing: 45, direction: 1, seed: 1)
+    #expect(r.error <= 0.04)
+    #expect(Geo.distance(r.coords.first!, lyon) < 1)
+    #expect(Geo.distance(r.coords.last!, lyon) < 1)
+}
+
+@Test("aller-retour symétrique de la bonne longueur") func test08() async throws {
+    let gen = RouteGenerator(client: FakeOSRM())
+    let r = try await gen.outAndBack(start: lyon, target: 8000, profile: .foot, bearing: 120)
+    #expect(abs(r.distance - 8000) < 50)
+    #expect(Geo.distance(r.coords.last!, lyon) < 1)
+}
+
+@Test("trois propositions dans des directions différentes") func test09() async throws {
+    let gen = RouteGenerator(client: FakeOSRM())
+    let list = try await gen.generate(start: lyon, target: 6000, profile: .bike, type: .loop, count: 3, baseBearing: 0, seed: 3)
+    #expect(list.count == 3)
+    let headings = list.map(\.heading).sorted()
+    #expect(headings[2] - headings[0] > 60)
+}
+
+@Test("message clair quand aucun chemin n’existe") func test10() async {
+    let gen = RouteGenerator(client: NoRouteServer())
+    await #expect(throws: RoutingError.self) {
+        try await gen.generate(start: lyon, target: 5000, profile: .foot, type: .loop)
+    }
+}
+
+@Test("dénivelé lissé") func test11() {
+    let raw = [100, 101, 100, 101, 100, 110, 120, 130, 120, 110, 100].enumerated().map {
+        ElevationSample(along: Double($0.offset) * 100, ele: Double($0.element))
+    }
+    let e = ElevationProfile(raw: raw)
+    #expect(e.gain >= 20 && e.gain <= 30)
+    #expect(abs(e.gain - e.loss) <= 4)
+}
+
+// MARK: - Suivi en direct
+
+func runAlong(_ tracker: inout Tracker, _ coords: [Coordinate], speed: Double, from t0: Date, offset: Double = 0) -> (Date, [SplitEvent]) {
+    let cum = Geo.cumulative(coords)
+    let total = cum.last!
+    var events: [SplitEvent] = []
+    var t = t0
+    var d = 0.0
+    while d <= total {
+        var p = Geo.point(at: d, on: coords, cumulative: cum)
+        if offset > 0 { p = Geo.destination(p, bearing: 0, distance: offset) }
+        events += tracker.add(Fix(coordinate: p, accuracy: 5, time: t))
+        t = t.addingTimeInterval(2)
+        d += speed * 2
+    }
+    return (t, events)
+}
+
+@Test("distance, tours et avance sur l’objectif") func test12() {
+    let route = [paris, Geo.destination(paris, bearing: 90, distance: 3000)]
+    var tr = Tracker(route: route, targetSpeedKmh: 10, splitKm: 1)
+    let t0 = Date(timeIntervalSince1970: 1_000_000)
+    tr.start(at: t0)
+    let (end, events) = runAlong(&tr, route, speed: 12 / 3.6, from: t0)   // 12 km/h pour un objectif à 10
+    let s = tr.stats(at: end)
+    #expect(abs(s.distance - 3000) < 15)
+    #expect(events.count == 2)
+    #expect(s.delta < 0)
+    #expect((s.progress ?? 0) > 0.98)
+    #expect(s.offRoute == 0)
+}
+
+@Test("la pause ne compte ni le temps ni la distance") func test13() {
+    var tr = Tracker(route: nil, targetSpeedKmh: 10)
+    let t0 = Date(timeIntervalSince1970: 0)
+    tr.start(at: t0)
+    tr.add(Fix(coordinate: paris, accuracy: 5, time: t0))
+    let p1 = Geo.destination(paris, bearing: 0, distance: 100)
+    tr.add(Fix(coordinate: p1, accuracy: 5, time: t0 + 30))
+    tr.pause(at: t0 + 30)
+    let p2 = Geo.destination(p1, bearing: 0, distance: 500)
+    tr.add(Fix(coordinate: p2, accuracy: 5, time: t0 + 90))
+    tr.resume(at: t0 + 90)
+    #expect(Int(tr.elapsed(at: t0 + 90).rounded()) == 30)
+    let p3 = Geo.destination(p2, bearing: 0, distance: 100)
+    tr.add(Fix(coordinate: p3, accuracy: 5, time: t0 + 120))
+    tr.add(Fix(coordinate: Geo.destination(p3, bearing: 0, distance: 100), accuracy: 5, time: t0 + 150))
+    #expect(abs(tr.distance - 200) < 2)
+}
+
+@Test("ignore les positions imprécises et les sauts GPS") func test14() {
+    var tr = Tracker(route: nil, targetSpeedKmh: 10)
+    let t0 = Date(timeIntervalSince1970: 0)
+    tr.start(at: t0)
+    tr.add(Fix(coordinate: paris, accuracy: 5, time: t0))
+    tr.add(Fix(coordinate: Geo.destination(paris, bearing: 0, distance: 2000), accuracy: 5, time: t0 + 2))
+    tr.add(Fix(coordinate: Geo.destination(paris, bearing: 0, distance: 60), accuracy: 120, time: t0 + 20))
+    #expect(tr.distance == 0)
+}
+
+@Test("détecte la sortie de parcours") func test15() {
+    let route = [paris, Geo.destination(paris, bearing: 90, distance: 2000)]
+    var tr = Tracker(route: route, targetSpeedKmh: 10)
+    let t0 = Date(timeIntervalSince1970: 0)
+    tr.start(at: t0)
+    _ = runAlong(&tr, route, speed: 3, from: t0, offset: 120)
+    #expect(tr.isOffRoute)
+}
+
+@Test("sauvegarde et reprise de l’activité") func test16() throws {
+    let route = [paris, Geo.destination(paris, bearing: 90, distance: 2000)]
+    var tr = Tracker(route: route, targetSpeedKmh: 10)
+    let t0 = Date(timeIntervalSince1970: 0)
+    tr.start(at: t0)
+    _ = runAlong(&tr, [paris, Geo.destination(paris, bearing: 90, distance: 1200)], speed: 3, from: t0)
+    let copy = try JSONDecoder().decode(Tracker.self, from: JSONEncoder().encode(tr))
+    #expect(copy.distance == tr.distance)
+    #expect(copy.splits.count == 1)
+    #expect(copy.stats(at: t0 + 800).remaining == tr.stats(at: t0 + 800).remaining)
+}
+
+// MARK: - GPX
+
+@Test("export GPX") func test17() {
+    let route = GPX.route(name: "Course <5 km> & co", coords: [paris, lyon])
+    #expect(route.contains("<name>Course &lt;5 km&gt; &amp; co</name>"))
+    #expect(route.components(separatedBy: "<trkpt ").count == 3)
+    let act = GPX.activity(name: "Course du soir",
+                           points: [TrackPoint(lat: 48.1, lng: 2.1, time: Date(timeIntervalSince1970: 1_767_290_400), ele: 35)],
+                           type: "running")
+    #expect(act.contains("<time>2026-01-01T18:00:00.000Z</time></trkpt>"))
+    #expect(act.contains("<type>running</type>"))
+    #expect(GPX.filename("Vélo 40 km vers l’est") == "velo-40-km-vers-l-est.gpx")
+}
+
+// MARK: - Vrais serveurs (BOUCLE_LIVE=1 swift test)
+
+@Test("vrais serveurs : boucle de 6 km et profil", .enabled(if: ProcessInfo.processInfo.environment["BOUCLE_LIVE"] != nil))
+func testLiveServers() async throws {
+    let start = Coordinate(44.8386, -0.6436)
+    let routes = try await RouteGenerator().generate(start: start, target: 6000, profile: .foot, type: .loop)
+    #expect(!routes.isEmpty)
+    for r in routes { print("parcours", Format.distance(r.distance, digits: 2), r.directionText, "écart", Int(r.error * 100), "%") }
+    #expect(routes[0].error < 0.1)
+    if let e = try? await ElevationService().profile(for: routes[0].coords) {
+        print("D+", e.gain, "m")
+    }
+}
+
+// MARK: - Modes d'objectif
+
+@Test("le mode garde les deux valeurs choisies")
+func testGoalModes() {
+    var t = Target(distanceKm: 10, speedKmh: 10)
+    t.setMode(.chrono)
+    t.apply(.duration, 3000, mode: .chrono)               // 10 km en 50 min → 12 km/h
+    #expect(abs(t.speedKmh - 12) < 1e-9)
+    t.apply(.distance, 5, mode: .chrono)                  // 5 km en 50 min → 6 km/h
+    #expect(abs(t.speedKmh - 6) < 1e-9)
+    t.setMode(.duration)
+    t.apply(.pace, 10, mode: .duration)                   // 50 min à 10 km/h → 8,33 km
+    #expect(abs(t.distanceKm - 50.0 / 6) < 1e-9)
+}
+
+// MARK: - Records, stats, badges
+
+/// Trace synthétique : 1 point tous les 10 m, à vitesse constante (m/s), vers l'est.
+func syntheticTrack(meters: Double, speed: Double, start: Date, ele: ((Double) -> Double)? = nil) -> [TrackPoint] {
+    var pts: [TrackPoint] = []
+    var d = 0.0
+    while d <= meters {
+        let c = Geo.destination(paris, bearing: 90, distance: d)
+        pts.append(TrackPoint(lat: c.lat, lng: c.lng, time: start.addingTimeInterval(d / speed), ele: ele?(d)))
+        d += 10
+    }
+    return pts
+}
+
+func makeActivity(_ sport: Sport = .run, km: Double, speed: Double, date: Date, target: Double = 10) -> Activity {
+    var a = Activity(date: date, sport: sport, duration: km * 1000 / speed, distance: km * 1000, targetSpeedKmh: target,
+                     splitKm: 1, splits: [], points: syntheticTrack(meters: km * 1000, speed: speed, start: date))
+    a.analyze()
+    return a
+}
+
+@Test("meilleur temps sur une distance, même au milieu de la sortie")
+func testBestEffort() {
+    let t0 = Date(timeIntervalSince1970: 1_000_000)
+    // 2 km lents (3 m/s) puis 6 km rapides (4 m/s)
+    var pts = syntheticTrack(meters: 2000, speed: 3, start: t0)
+    let fastStart = t0.addingTimeInterval(2000 / 3)
+    for p in syntheticTrack(meters: 6000, speed: 4, start: fastStart).dropFirst() {
+        let c = Geo.destination(Coordinate(p.lat, p.lng), bearing: 90, distance: 2000)
+        pts.append(TrackPoint(lat: c.lat, lng: c.lng, time: p.time, ele: nil))
+    }
+    let best5k = Records.bestTime(points: pts, distance: 5000)!
+    #expect(abs(best5k - 1250) < 3)          // 5 km à 4 m/s
+    #expect(Records.bestTime(points: pts, distance: 10_000) == nil)
+    let efforts = Records.efforts(points: pts, sport: .run)
+    #expect(efforts["1k"] != nil && efforts["5k"] != nil && efforts["10k"] == nil)
+}
+
+@Test("records personnels et records battus")
+func testPersonalRecords() {
+    let d1 = Date(timeIntervalSince1970: 1_700_000_000)
+    let slow = makeActivity(km: 6, speed: 3, date: d1)
+    let fast = makeActivity(km: 5.2, speed: 3.5, date: d1.addingTimeInterval(86_400))
+    let prs = Records.personal([slow, fast], sport: .run)
+    let pr5k = prs.first { $0.key == "5k" }!
+    #expect(pr5k.activityID == fast.id)
+    let improvements = Records.improvements(by: fast, previous: [slow])
+    #expect(improvements.contains { $0.key == "5k" && $0.previous != nil })
+    #expect(Records.longest([slow, fast], sport: .run)?.id == slow.id)
+}
+
+@Test("semaines, totaux, série et tendance d’allure")
+func testStats() {
+    let cal = Stats.calendar(timeZone: TimeZone(identifier: "Europe/Paris")!)
+    let now = cal.date(from: DateComponents(year: 2026, month: 11, day: 26, hour: 12))!   // jeudi
+    let thisWeek = makeActivity(km: 5, speed: 3, date: cal.date(byAdding: .day, value: -1, to: now)!)
+    let lastWeek = makeActivity(km: 8, speed: 3.2, date: cal.date(byAdding: .day, value: -8, to: now)!)
+    let twoWeeks = makeActivity(km: 10, speed: 3.4, date: cal.date(byAdding: .day, value: -15, to: now)!)
+    let old = makeActivity(km: 3, speed: 3, date: cal.date(byAdding: .day, value: -60, to: now)!)
+    let all = [thisWeek, lastWeek, twoWeeks, old]
+    let weeks = Stats.weeks(all, count: 4, now: now, calendar: cal)
+    #expect(weeks.count == 4)
+    #expect(abs(weeks.last!.distance - 5000) < 1)
+    #expect(abs(weeks[2].distance - 8000) < 1)
+    #expect(Stats.weekStreak(all, now: now, calendar: cal) == 3)
+    // sans sortie cette semaine, la série court encore depuis la semaine dernière
+    #expect(Stats.weekStreak([lastWeek, twoWeeks], now: now, calendar: cal) == 2)
+    #expect(Stats.totals(all).count == 4)
+    let trend = Stats.paceTrend(all, sport: .run)
+    #expect(trend.count == 4 && trend.last!.date == thisWeek.date)
+}
+
+@Test("badges débloqués dans l’ordre")
+func testBadges() {
+    let cal = Stats.calendar(timeZone: TimeZone(identifier: "Europe/Paris")!)
+    let early = cal.date(from: DateComponents(year: 2026, month: 3, day: 2, hour: 6, minute: 30))!
+    let a1 = makeActivity(km: 5.1, speed: 3, date: early, target: 10.8)
+    let ctx = Badges.Context(savedRoutes: 0, calendar: cal)
+    let badges = Badges.evaluate([a1], context: ctx)
+    #expect(badges.first { $0.id == "first" }?.isUnlocked == true)
+    #expect(badges.first { $0.id == "run5k" }?.isUnlocked == true)
+    #expect(badges.first { $0.id == "early" }?.isUnlocked == true)
+    #expect(badges.first { $0.id == "run10k" }?.isUnlocked == false)
+    #expect(badges.first { $0.id == "five" }?.progressText == "1 / 5 sorties")
+    let a2 = makeActivity(km: 10.2, speed: 3.2, date: early.addingTimeInterval(86_400 * 2 + 3600 * 12), target: 11.5)
+    let fresh = Badges.newlyUnlocked(by: a2, previous: [a1], context: ctx)
+    #expect(fresh.contains { $0.id == "run10k" })
+    #expect(!fresh.contains { $0.id == "first" })
+}
+
+@Test("dénivelé GPS lissé et kilométrage du matériel")
+func testElevationAndGear() {
+    let t0 = Date(timeIntervalSince1970: 0)
+    // montée régulière de 100 m sur 2 km avec un bruit de ±1 m
+    let pts = syntheticTrack(meters: 2000, speed: 3, start: t0) { d in d / 20 + (Int(d / 10) % 2 == 0 ? 1 : -1) }
+    let gain = Activity.elevationGain(pts) ?? 0
+    #expect(gain >= 90 && gain <= 102)
+    var shoes = Gear(name: "Pegasus", kind: .shoes, startKm: 100)
+    var a = makeActivity(km: 10, speed: 3, date: t0)
+    a.gearID = shoes.id
+    #expect(abs(shoes.kilometers(in: [a]) - 110) < 0.01)
+    shoes.limitKm = 220
+    #expect(abs(shoes.wear(in: [a]) - 0.5) < 0.001)
+}
+
+@Test("les anciennes sauvegardes d’activité restent lisibles")
+func testActivityDecodingBackwardCompatible() throws {
+    let json = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","date":0,"sport":"run","duration":1800,"distance":5000,"targetSpeedKmh":10,"splitKm":1,"splits":[360],"points":[]}"#
+    let a = try JSONDecoder().decode(Activity.self, from: Data(json.utf8))
+    #expect(a.title == nil && a.efforts == nil)
+    #expect(a.name.hasPrefix("Course"))
+}
