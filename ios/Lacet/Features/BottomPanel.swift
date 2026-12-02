@@ -49,11 +49,13 @@ struct BottomPanel<Content: View>: View {
             }
             .frame(height: current, alignment: .top)
             .frame(maxWidth: .infinity)
-            .background(
-                Color(uiColor: .systemBackground),
-                in: UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26, style: .continuous)
-            )
-            .shadow(color: .black.opacity(0.15), radius: 16, y: -2)
+            .background {
+                // le fond descend jusqu'en bas de l'écran (sous la barre d'accueil quand les onglets sont masqués)
+                UnevenRoundedRectangle(topLeadingRadius: 26, topTrailingRadius: 26, style: .continuous)
+                    .fill(Color(uiColor: .systemBackground))
+                    .shadow(color: .black.opacity(0.15), radius: 16, y: -2)
+                    .ignoresSafeArea(edges: .bottom)
+            }
             .frame(maxHeight: .infinity, alignment: .bottom)
             .animation(.spring(duration: 0.35, bounce: 0.12), value: height)
             .onAppear { onFractionChange(Double(base / max(total, 1))) }
