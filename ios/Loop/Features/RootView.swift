@@ -83,14 +83,23 @@ struct TopBar: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            HStack(alignment: .top) {
-                BrandPill()
-                Spacer()
-                MapButton(symbol: model.phase == .live ? "location.fill" : "location", label: "Me localiser") { model.locateMe() }
+            if model.phase == .live && model.guidanceEnabled {
+                NavBanner()
+                HStack {
+                    Spacer()
+                    MapButton(symbol: "location.fill", label: "Me recentrer") { model.locateMe() }
+                }
+            } else {
+                HStack(alignment: .top) {
+                    BrandPill()
+                    Spacer()
+                    MapButton(symbol: model.phase == .live ? "location.fill" : "location", label: "Me localiser") { model.locateMe() }
+                }
             }
             if model.pickingOnMap {
                 HStack(spacing: 12) {
-                    Text("Touche la carte pour placer le départ").font(.subheadline.weight(.semibold))
+                    Text(model.pickTarget == .via ? "Touche la carte pour ajouter un point de passage" : "Touche la carte pour placer le départ")
+                        .font(.subheadline.weight(.semibold))
                     Button("Annuler") { model.cancelPicking() }.font(.subheadline.weight(.bold))
                 }
                 .padding(.leading, 16)

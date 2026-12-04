@@ -1,7 +1,7 @@
 import Foundation
 
 /// Mode démo pour les captures d'écran de l'App Store :
-/// `-LacetDemo plan|results|live|summary|activites|detail|progres`.
+/// `-LoopDemo plan|results|live|summary|activites|detail|progres`.
 /// Rien n'est enregistré sur le téléphone.
 extension AppModel {
     func runDemo(_ mode: String) async {
@@ -13,15 +13,22 @@ extension AppModel {
             Gear(name: "Vélo de route", kind: .bike, startKm: 1840),
         ]
         settings.weeklyGoalKm = 25
+        settings.musicApp = .spotify
+        settings.playlistURL = "https://open.spotify.com/playlist/37i9dQZF1DX76Wlfdnj7AP"
+        settings.autoMusic = true
+        settings.guidance = true
         let start = Coordinate(48.8708, 2.3655) // canal Saint-Martin, Paris
         setStart(StartPoint(coordinate: start, label: "Quai de Valmy, Paris", source: .search))
+        let via = StartPoint(coordinate: Coordinate(48.8809, 2.3828), label: "Parc des Buttes-Chaumont, Paris", source: .search)
+        vias = [via]
         if sport != .run { setSport(.run) }
         setGoalMode(.distance)
         target.apply(.distance, 8, mode: .distance)
         target.apply(.pace, Format.speedFromPace(330), mode: .distance)
         guard mode != "plan" else { return }
 
-        guard let found = try? await generator.generate(start: start, target: 8000, profile: .foot, type: .loop, baseBearing: 20, seed: 7),
+        guard let found = try? await generator.generate(start: start, target: 8000, profile: .foot, type: .loop, baseBearing: 20, seed: 7,
+                                                        via: [via.coordinate]),
               let route = found.first else { return }
         let plan = Plan(sport: .run, type: .loop, distanceKm: 8, speedKmh: target.speedKmh)
 
@@ -43,7 +50,9 @@ extension AppModel {
         switch mode {
         case "live":
             self.plan = plan
-            live = LiveSession(tracker: simulatedTracker(on: route, fraction: 0.58, speed: 3.125, plan: plan, endingAt: Date()), plan: plan, route: route)
+            var session = LiveSession(tracker: simulatedTracker(on: route, fraction: 0.42, speed: 3.125, plan: plan, endingAt: Date()), plan: plan, route: route)
+            session.maneuvers = route.guidance
+            live = session
             routes = [route]
             selectedID = route.id
             phase = .live

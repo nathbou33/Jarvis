@@ -7,14 +7,14 @@
 	objects = {
 
 /* Begin PBXFileReference section */
-		B0C1E0000000000000000001 /* Lacet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lacet.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0C1E0000000000000000001 /* Loop.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Loop.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0C1E0000000000000000011 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		B0C1E0000000000000000002 /* Lacet */ = {
+		B0C1E0000000000000000002 /* Loop */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Lacet;
+			path = Loop;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -33,7 +33,7 @@
 		B0C1E0000000000000000004 = {
 			isa = PBXGroup;
 			children = (
-				B0C1E0000000000000000002 /* Lacet */,
+				B0C1E0000000000000000002 /* Loop */,
 				B0C1E0000000000000000012 /* Config */,
 				B0C1E0000000000000000005 /* Products */,
 			);
@@ -42,7 +42,7 @@
 		B0C1E0000000000000000005 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				B0C1E0000000000000000001 /* Lacet.app */,
+				B0C1E0000000000000000001 /* Loop.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -58,9 +58,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		B0C1E0000000000000000006 /* Lacet */ = {
+		B0C1E0000000000000000006 /* Loop */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = B0C1E000000000000000000A /* Build configuration list for PBXNativeTarget "Lacet" */;
+			buildConfigurationList = B0C1E000000000000000000A /* Build configuration list for PBXNativeTarget "Loop" */;
 			buildPhases = (
 				B0C1E0000000000000000007 /* Sources */,
 				B0C1E0000000000000000003 /* Frameworks */,
@@ -71,13 +71,13 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				B0C1E0000000000000000002 /* Lacet */,
+				B0C1E0000000000000000002 /* Loop */,
 			);
-			name = Lacet;
+			name = Loop;
 			packageProductDependencies = (
 			);
-			productName = Lacet;
-			productReference = B0C1E0000000000000000001 /* Lacet.app */;
+			productName = Loop;
+			productReference = B0C1E0000000000000000001 /* Loop.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -95,7 +95,7 @@
 					};
 				};
 			};
-			buildConfigurationList = B0C1E000000000000000000B /* Build configuration list for PBXProject "Lacet" */;
+			buildConfigurationList = B0C1E000000000000000000B /* Build configuration list for PBXProject "Loop" */;
 			developmentRegion = fr;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -109,7 +109,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				B0C1E0000000000000000006 /* Lacet */,
+				B0C1E0000000000000000006 /* Loop */,
 			);
 		};
 /* End PBXProject section */
@@ -205,9 +205,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Lacet;
+				INFOPLIST_KEY_CFBundleDisplayName = Loop;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Lacet utilise ta position pour tracer des parcours autour de toi et suivre ton activité, même écran verrouillé.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Loop utilise ta position pour tracer des parcours autour de toi et suivre ton activité, même écran verrouillé.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -240,9 +240,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Lacet;
+				INFOPLIST_KEY_CFBundleDisplayName = Loop;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Lacet utilise ta position pour tracer des parcours autour de toi et suivre ton activité, même écran verrouillé.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Loop utilise ta position pour tracer des parcours autour de toi et suivre ton activité, même écran verrouillé.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -267,7 +267,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		B0C1E000000000000000000A /* Build configuration list for PBXNativeTarget "Lacet" */ = {
+		B0C1E000000000000000000A /* Build configuration list for PBXNativeTarget "Loop" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				B0C1E000000000000000000E /* Debug */,
@@ -276,7 +276,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		B0C1E000000000000000000B /* Build configuration list for PBXProject "Lacet" */ = {
+		B0C1E000000000000000000B /* Build configuration list for PBXProject "Loop" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				B0C1E000000000000000000C /* Debug */,

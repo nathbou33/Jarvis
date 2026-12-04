@@ -96,6 +96,12 @@ struct RouteCard: View {
                 Text(route.directionText)
                     .font(.caption)
                     .foregroundStyle(.tertiary)
+                if let familiar = route.familiarity, !model.activities.isEmpty {
+                    Label("\(Int(((1 - familiar) * 100).rounded())) % de rues nouvelles", systemImage: "sparkles")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .labelStyle(CompactLabelStyle())
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)

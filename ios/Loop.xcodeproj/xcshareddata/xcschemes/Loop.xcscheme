@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "B0C1E0000000000000000006"
-               BuildableName = "Lacet.app"
-               BlueprintName = "Lacet"
-               ReferencedContainer = "container:Lacet.xcodeproj">
+               BuildableName = "Loop.app"
+               BlueprintName = "Loop"
+               ReferencedContainer = "container:Loop.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -43,9 +43,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "B0C1E0000000000000000006"
-            BuildableName = "Lacet.app"
-            BlueprintName = "Lacet"
-            ReferencedContainer = "container:Lacet.xcodeproj">
+            BuildableName = "Loop.app"
+            BlueprintName = "Loop"
+            ReferencedContainer = "container:Loop.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -60,9 +60,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "B0C1E0000000000000000006"
-            BuildableName = "Lacet.app"
-            BlueprintName = "Lacet"
-            ReferencedContainer = "container:Lacet.xcodeproj">
+            BuildableName = "Loop.app"
+            BlueprintName = "Loop"
+            ReferencedContainer = "container:Loop.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

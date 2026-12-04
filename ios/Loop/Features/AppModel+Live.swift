@@ -19,6 +19,12 @@ extension AppModel {
         tracker.start(at: Date())
         begin(LiveSession(tracker: tracker, plan: plan, route: route))
         speaker.say("C’est parti ! \(spoken(route.distance)) à parcourir.")
+        if settings.autoMusic {
+            Task {
+                try? await Task.sleep(nanoseconds: 2_500_000_000)
+                launchMusic()
+            }
+        }
     }
 
     func resumePending() {
@@ -34,6 +40,8 @@ extension AppModel {
     }
 
     func begin(_ session: LiveSession) {
+        var session = session
+        if session.maneuvers.isEmpty { session.maneuvers = session.route.guidance }
         live = session
         plan = session.plan
         routes = [session.route]
@@ -57,7 +65,8 @@ extension AppModel {
 
         if session.tracker.isOffRoute && !session.offAlerted {
             session.offAlerted = true
-            speaker.say("Attention, tu t’éloignes du parcours.")
+            // avec le guidage, le recalcul s'annonce lui-même
+            if !settings.guidance { speaker.say("Attention, tu t’éloignes du parcours.") }
         } else if !session.tracker.isOffRoute && session.offAlerted && session.tracker.offRoute < Tracker.offRouteLimit * 0.6 {
             session.offAlerted = false
         }
@@ -69,6 +78,11 @@ extension AppModel {
         }
         live = session
         for e in events { announce(e) }
+        // le guidage parle en dernier : une consigne de virage passe avant le bilan du kilomètre
+        if var guided = live {
+            guide(&guided, at: c)
+            live = guided
+        }
         persistLive()
     }
 

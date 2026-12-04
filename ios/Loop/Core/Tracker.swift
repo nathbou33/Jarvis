@@ -83,6 +83,18 @@ public struct Tracker: Codable, Sendable {
 
     public var isPaused: Bool { pausedAt != nil }
 
+    /// Nouveau tracé à suivre (recalcul après un écart, retour au départ…) : la progression
+    /// repart du début de ce tracé, la distance déjà parcourue est gardée.
+    public mutating func replaceRoute(_ coords: [Coordinate]) {
+        guard coords.count > 1 else { return }
+        route = coords
+        routeCum = Geo.cumulative(coords)
+        routeLength = routeCum.last ?? 0
+        along = 0
+        offRoute = 0
+        jumpVotes = 0
+    }
+
     public mutating func start(at date: Date) { startedAt = date }
 
     public mutating func pause(at date: Date) {
@@ -179,7 +191,8 @@ public struct Tracker: Codable, Sendable {
         let avg = elapsed > 0 ? distance / elapsed : 0
         let expected = distance / targetSpeed
         let remaining = route != nil ? max(0, routeLength - along) : nil
-        let progress = route != nil ? min(1, along / routeLength) : nil
+        // part faite = distance parcourue / (parcourue + restante) : reste juste après un recalcul
+        let progress = remaining.map { r in distance + r > 0 ? min(1, distance / (distance + r)) : 0 }
         let etaSpeed = avg > 0.5 ? avg : targetSpeed
         return LiveStats(
             elapsed: elapsed,

@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct LacetApp: App {
+struct LoopApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {

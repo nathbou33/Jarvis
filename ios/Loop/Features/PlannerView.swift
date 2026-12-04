@@ -3,6 +3,7 @@ import SwiftUI
 /// Étape 1 : départ, sport, objectif et type de parcours.
 struct PlannerView: View {
     @Environment(AppModel.self) private var model
+    @State private var editingMusic = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -10,6 +11,11 @@ struct PlannerView: View {
             if model.showStartOptions {
                 StartOptions()
                     .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            ViaSection()
+
+            if let weather = model.weather {
+                WeatherRow(weather: weather, advice: model.weatherAdvice)
             }
 
             Picker("Sport", selection: Binding(get: { model.sport }, set: { model.setSport($0) })) {
@@ -33,6 +39,43 @@ struct PlannerView: View {
                 Text("Aller-retour").tag(RouteType.outAndBack)
             }
             .pickerStyle(.segmented)
+
+            if !model.activities.isEmpty {
+                Toggle(isOn: Binding(get: { model.settings.explore }, set: { model.setExplore($0) })) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Explorer de nouvelles rues").font(.subheadline.weight(.semibold))
+                            Text("Loop évite les rues de tes sorties passées").font(.caption).foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "sparkles").foregroundStyle(Theme.accent)
+                    }
+                }
+                .tint(Theme.accent)
+            }
+
+            Button {
+                editingMusic = true
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "music.note")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(model.settings.musicApp?.tint ?? Theme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Musique").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                        Text(model.musicSummary + (model.settings.autoMusic ? " · au départ" : ""))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
+                }
+                .padding(10)
+                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .buttonStyle(.plain)
 
             Button {
                 model.generate()
@@ -70,6 +113,11 @@ struct PlannerView: View {
             .padding(.top, 4)
         }
         .animation(.spring(duration: 0.3), value: model.showStartOptions)
+        .animation(.spring(duration: 0.3), value: model.vias.count)
+        .sheet(isPresented: $editingMusic) {
+            MusicSettingsView()
+                .presentationDetents([.medium, .large])
+        }
     }
 }
 

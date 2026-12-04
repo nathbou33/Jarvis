@@ -22,6 +22,15 @@ struct Settings: Codable, Equatable {
     var weeklyGoalKm: Double = 15
     /// Matériel utilisé par défaut pour chaque sport (clé : `Sport.rawValue`).
     var defaultGear: [String: UUID] = [:]
+    /// Guidage GPS virage par virage pendant la sortie.
+    var guidance = true
+    /// Privilégier des rues jamais empruntées.
+    var explore = false
+    var musicApp: MusicApp?
+    /// Lien d'une playlist (Spotify, Deezer, Apple Music, YouTube Music).
+    var playlistURL = ""
+    /// Lancer la musique au départ.
+    var autoMusic = false
 
     init() {}
 
@@ -30,6 +39,7 @@ struct Settings: Codable, Equatable {
     // Lecture tolérante : un réglage absent (ancienne version) prend sa valeur par défaut.
     private enum CodingKeys: String, CodingKey {
         case sport, routeType, goalMode, distanceKm, durationMin, speeds, home, voice, weeklyGoalKm, defaultGear
+        case guidance, explore, musicApp, playlistURL, autoMusic
     }
 
     init(from decoder: Decoder) throws {
@@ -45,6 +55,11 @@ struct Settings: Codable, Equatable {
         voice = (try? c.decodeIfPresent(Bool.self, forKey: .voice)) ?? d.voice
         weeklyGoalKm = (try? c.decodeIfPresent(Double.self, forKey: .weeklyGoalKm)) ?? d.weeklyGoalKm
         defaultGear = (try? c.decodeIfPresent([String: UUID].self, forKey: .defaultGear)) ?? d.defaultGear
+        guidance = (try? c.decodeIfPresent(Bool.self, forKey: .guidance)) ?? d.guidance
+        explore = (try? c.decodeIfPresent(Bool.self, forKey: .explore)) ?? d.explore
+        musicApp = try? c.decodeIfPresent(MusicApp.self, forKey: .musicApp)
+        playlistURL = (try? c.decodeIfPresent(String.self, forKey: .playlistURL)) ?? d.playlistURL
+        autoMusic = (try? c.decodeIfPresent(Bool.self, forKey: .autoMusic)) ?? d.autoMusic
     }
 }
 
@@ -74,6 +89,7 @@ struct Store {
 
     private let directory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        // dossier nommé d'après l'ancien nom de l'app : on le garde pour retrouver les sorties enregistrées
         let dir = base.appendingPathComponent("Lacet", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir

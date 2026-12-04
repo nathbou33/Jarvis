@@ -119,7 +119,7 @@ struct ShareCardView: View {
                 }
                 HStack(spacing: 6) {
                     Image("Logo").resizable().frame(width: 22, height: 22).clipShape(RoundedRectangle(cornerRadius: 6))
-                    Text("Lacet").font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
+                    Text("Loop").font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)

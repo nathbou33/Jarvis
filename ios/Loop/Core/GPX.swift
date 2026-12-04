@@ -26,7 +26,7 @@ public enum GPX {
     static func header(_ name: String, time: Date? = nil) -> String {
         """
         <?xml version="1.0" encoding="UTF-8"?>
-        <gpx version="1.1" creator="Lacet" xmlns="http://www.topografix.com/GPX/1/1" \
+        <gpx version="1.1" creator="Loop" xmlns="http://www.topografix.com/GPX/1/1" \
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" \
         xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
           <metadata><name>\(escape(name))</name>\(time.map { "<time>\(isoFormatter.string(from: $0))</time>" } ?? "")</metadata>

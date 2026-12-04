@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import LacetCore
+@testable import LoopCore
 
 let paris = Coordinate(48.8566, 2.3522)
 let lyon = Coordinate(45.764, 4.8357)
@@ -265,6 +265,14 @@ func testLiveServers() async throws {
     if let e = try? await ElevationService().profile(for: routes[0].coords) {
         print("D+", e.gain, "m")
     }
+    for m in routes[0].guidance.prefix(8) { print("guidage", Int(m.along), "m :", m.instruction) }
+    #expect(routes[0].guidance.count >= 3)
+    let via = Geo.destination(start, bearing: 30, distance: 1200)
+    let withVia = try await RouteGenerator().generate(start: start, target: 7000, profile: .foot, type: .loop, via: [via])
+    print("avec point de passage :", withVia.map { Format.distance($0.distance, digits: 2) })
+    #expect(Geo.nearest(on: withVia[0].coords, cumulative: Geo.cumulative(withVia[0].coords), to: via).distance < 80)
+    let w = try await WeatherService().current(at: start)
+    print("météo", w.summary, w.temperature, "°C, vent", w.wind, "pluie", w.rainChance, "%")
 }
 
 // MARK: - Modes d'objectif
@@ -393,4 +401,108 @@ func testActivityDecodingBackwardCompatible() throws {
     let a = try JSONDecoder().decode(Activity.self, from: Data(json.utf8))
     #expect(a.title == nil && a.efforts == nil)
     #expect(a.name.hasPrefix("Course"))
+}
+
+// MARK: - Guidage GPS
+
+/// Tracé en L : 400 m vers l'est puis 400 m vers le sud (virage à droite).
+func lShape() -> [Coordinate] {
+    var pts: [Coordinate] = []
+    for d in stride(from: 0.0, through: 400, by: 20) { pts.append(Geo.destination(paris, bearing: 90, distance: d)) }
+    let corner = pts.last!
+    for d in stride(from: 20.0, through: 400, by: 20) { pts.append(Geo.destination(corner, bearing: 180, distance: d)) }
+    return pts
+}
+
+@Test("virage à droite détecté, avec le nom de la rue")
+func testManeuvers() {
+    let path = lShape()
+    let corner = path[20]
+    let steps = [RouteStep(location: corner, type: "turn", modifier: "right", name: "Rue de la Paix")]
+    let m = Navigation.maneuvers(for: path, steps: steps, type: .loop)
+    #expect(m.count == 2)
+    #expect(m[0].kind == .turn && m[0].isRight)
+    #expect(abs(m[0].along - 400) < 25)
+    #expect(m[0].instruction == "Tourne à droite sur Rue de la Paix")
+    #expect(m[1].kind == .arrive)
+    #expect(Navigation.next(m, after: 100)?.id == m[0].id)
+    #expect(Navigation.next(m, after: 420)?.kind == .arrive)
+    #expect(Navigation.spokenDistance(118) == "120 mètres")
+    #expect(Navigation.shortDistance(1240) == "1,2 km")
+}
+
+@Test("une courbe douce sans étape n’est pas annoncée ; demi-tour en aller-retour")
+func testManeuverFiltering() {
+    // courbe de 45° sans étape du serveur
+    var curve: [Coordinate] = []
+    for d in stride(from: 0.0, through: 300, by: 20) { curve.append(Geo.destination(paris, bearing: 90, distance: d)) }
+    let bend = curve.last!
+    for d in stride(from: 20.0, through: 300, by: 20) { curve.append(Geo.destination(bend, bearing: 135, distance: d)) }
+    #expect(Navigation.maneuvers(for: curve, steps: [], type: .loop).filter { $0.kind == .turn }.isEmpty)
+    // aller-retour : demi-tour au bout
+    let out = (0...20).map { Geo.destination(paris, bearing: 0, distance: Double($0) * 25) }
+    let back = out + out.dropLast().reversed()
+    let m = Navigation.maneuvers(for: back, steps: [], type: .outAndBack)
+    #expect(m.contains { $0.kind == .uturn && abs($0.along - 500) < 30 })
+}
+
+@Test("rues déjà empruntées")
+func testNovelty() {
+    let known = (0...40).map { Geo.destination(paris, bearing: 90, distance: Double($0) * 25) }
+    let grid = Novelty.Grid(tracks: [known])
+    #expect(grid.familiarity(of: known) > 0.95)
+    let elsewhere = (0...40).map { Geo.destination(Geo.destination(paris, bearing: 0, distance: 600), bearing: 90, distance: Double($0) * 25) }
+    #expect(grid.familiarity(of: elsewhere) < 0.05)
+}
+
+@Test("boucle passant par un point imposé")
+func testLoopThroughVia() async throws {
+    let gen = RouteGenerator(client: FakeOSRM())
+    let via = Geo.destination(lyon, bearing: 60, distance: 1500)
+    let routes = try await gen.generate(start: lyon, target: 8000, profile: .foot, type: .loop, count: 3, seed: 5, via: [via])
+    #expect(!routes.isEmpty)
+    for r in routes {
+        let cum = Geo.cumulative(r.coords)
+        #expect(Geo.nearest(on: r.coords, cumulative: cum, to: via).distance < 5)
+        #expect(r.error < 0.2)
+    }
+    let ob = try await gen.outAndBack(start: lyon, target: 6000, profile: .foot, bearing: 0, via: [via])
+    #expect(Geo.nearest(on: ob.coords, cumulative: Geo.cumulative(ob.coords), to: via).distance < 5)
+}
+
+@Test("recalcul : on rejoint le parcours plus loin, la distance parcourue est gardée")
+func testRerouteAndReplaceRoute() async throws {
+    let gen = RouteGenerator(client: FakeOSRM())
+    let route = PlannedRoute(coords: lShape(), distance: 800, error: 0, type: .loop)
+    let off = Geo.destination(Geo.destination(paris, bearing: 90, distance: 200), bearing: 0, distance: 150)
+    let updated = try await gen.reroute(from: off, onto: route, along: 200, profile: .foot)
+    #expect(Geo.distance(updated.coords.first!, off) < 1)
+    #expect(Geo.distance(updated.coords.last!, route.coords.last!) < 1)
+    var tr = Tracker(route: route.coords, targetSpeedKmh: 10)
+    tr.start(at: Date(timeIntervalSince1970: 0))
+    _ = runAlong(&tr, Array(route.coords.prefix(11)), speed: 3, from: Date(timeIntervalSince1970: 0))
+    let done = tr.distance
+    tr.replaceRoute(updated.coords)
+    #expect(tr.distance == done)
+    let s = tr.stats(at: Date(timeIntervalSince1970: 1000))
+    #expect(abs((s.remaining ?? 0) - updated.distance) < 1)
+    #expect((s.progress ?? 0) > 0.1 && (s.progress ?? 1) < 0.5)
+}
+
+@Test("météo : lecture et conseils")
+func testWeather() throws {
+    let json = """
+    {"utc_offset_seconds":3600,
+     "current":{"time":"2026-12-04T16:00","temperature_2m":6.4,"apparent_temperature":2.1,"wind_speed_10m":18,"weather_code":61,"is_day":1},
+     "hourly":{"time":["2026-12-04T16:00","2026-12-04T17:00","2026-12-04T18:00","2026-12-04T22:00"],"precipitation_probability":[40,70,55,90]},
+     "daily":{"sunrise":["2026-12-04T08:21","2026-12-05T08:22"],"sunset":["2026-12-04T16:56","2026-12-05T16:56"]}}
+    """
+    let w = try WeatherService.parse(Data(json.utf8))
+    #expect(w.rainChance == 70)
+    #expect(w.summary == "Pluie")
+    let now = Date(timeIntervalSince1970: 1_796_400_000) // n'importe : on teste avec l'heure de la météo
+    _ = now
+    let sixteen = ISO8601DateFormatter().date(from: "2026-12-04T15:00:00Z")!
+    #expect(w.advice(duration: 3600, now: sixteen)?.contains("nuit") == true)       // coucher à 16:56 pendant la sortie
+    #expect(w.advice(duration: 600, now: sixteen)?.contains("Pluie probable") == true)
 }

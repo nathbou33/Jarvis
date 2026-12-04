@@ -193,7 +193,7 @@ struct BrandPill: View {
                 .resizable()
                 .frame(width: 28, height: 28)
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            Text("Lacet").font(.headline.weight(.heavy))
+            Text("Loop").font(.headline.weight(.heavy))
         }
         .padding(.leading, 8)
         .padding(.trailing, 16)

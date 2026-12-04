@@ -48,7 +48,17 @@ struct LiveSession {
     var lastPersist = Date.distantPast
     var lastFix: Date?
     var gpsWarnedAt = Date.distantPast
+    // Guidage GPS
+    var maneuvers: [Maneuver] = []
+    /// Annonces déjà faites pour chaque instruction : 1 = « dans 100 m », 2 = « maintenant ».
+    var announced: [Int: Int] = [:]
+    var offCount = 0
+    var rerouting = false
+    var lastReroute = Date.distantPast
+    var returningHome = false
 }
+
+enum PickTarget: Equatable { case start, via }
 
 struct KmMark: Identifiable {
     var id: Int
@@ -88,8 +98,16 @@ final class AppModel {
     var editing: TargetField?
     var editText = ""
 
-    // MARK: Départ
+    // MARK: Départ et points de passage
     var start: StartPoint?
+    /// Points par lesquels le parcours doit passer (3 au plus).
+    var vias: [StartPoint] = []
+    var pickTarget: PickTarget = .start
+    var addingVia = false
+    var viaQuery = ""
+    var viaResults: [PlaceHit] = []
+    var weather: Weather?
+    var weatherAt: (Coordinate, Date)?
     var userLocation: Coordinate?
     var locating = false
     var showStartOptions = false
@@ -134,6 +152,7 @@ final class AppModel {
     let store = Store()
     let generator = RouteGenerator()
     let elevationService = ElevationService()
+    let weatherService = WeatherService()
 
     init() {
         let disk = Store()
@@ -167,7 +186,7 @@ final class AppModel {
 
     /// Au lancement : départ du domicile s'il existe, sinon de la position actuelle.
     func onLaunch() {
-        if let demo = UserDefaults.standard.string(forKey: "LacetDemo") {
+        if let demo = UserDefaults.standard.string(forKey: "LoopDemo") {
             Task { await runDemo(demo) }
             return
         }
@@ -203,6 +222,7 @@ final class AppModel {
     func setStart(_ point: StartPoint, fit: Bool = true) {
         start = point
         if fit { fitAroundStart() }
+        refreshWeather()
         guard point.source == .gps || point.source == .map || point.source == .saved else { return }
         let coordinate = point.coordinate
         Task {
@@ -241,9 +261,11 @@ final class AppModel {
         show("Domicile enregistré : tes prochains parcours partiront d’ici.")
     }
 
-    func beginPicking() {
+    func beginPicking(_ target: PickTarget = .start) {
+        pickTarget = target
         pickingOnMap = true
         showStartOptions = false
+        addingVia = false
     }
 
     func cancelPicking() { pickingOnMap = false }
@@ -251,7 +273,11 @@ final class AppModel {
     func pickOnMap(_ coordinate: Coordinate) {
         guard pickingOnMap else { return }
         pickingOnMap = false
-        setStart(StartPoint(coordinate: coordinate, label: "Point sur la carte", source: .map), fit: false)
+        if pickTarget == .via {
+            addVia(StartPoint(coordinate: coordinate, label: "Point sur la carte", source: .map))
+        } else {
+            setStart(StartPoint(coordinate: coordinate, label: "Point sur la carte", source: .map), fit: false)
+        }
     }
 
     func search() async {
@@ -313,6 +339,7 @@ final class AppModel {
             do {
                 let found = try await generator.generate(
                     start: start.coordinate, target: km * 1000, profile: plan.sport.profile, type: plan.type,
+                    via: vias.map(\.coordinate), familiar: familiarGrid, explore: settings.explore && !activities.isEmpty,
                     onProgress: { [weak self] p in Task { @MainActor in self?.progress = max(self?.progress ?? 0, p) } }
                 )
                 try Task.checkCancellation()

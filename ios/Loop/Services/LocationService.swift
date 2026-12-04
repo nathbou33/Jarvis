@@ -10,7 +10,7 @@ enum LocationError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .denied: "Autorise l’accès à ta position dans Réglages › Lacet, ou choisis un départ sur la carte."
+        case .denied: "Autorise l’accès à ta position dans Réglages › Loop, ou choisis un départ sur la carte."
         case .unavailable: "Position introuvable pour le moment. Choisis un départ sur la carte."
         }
     }

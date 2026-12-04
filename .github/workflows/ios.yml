@@ -50,7 +50,7 @@ jobs:
         working-directory: ios
         run: |
           set +e
-          xcodebuild -project Lacet.xcodeproj -scheme Lacet -configuration Debug \
+          xcodebuild -project Loop.xcodeproj -scheme Loop -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > ../ci-build.log 2>&1
           status=$?
@@ -70,19 +70,19 @@ jobs:
           xcrun simctl bootstatus "$DEVICE" -b
           xcrun simctl status_bar "$DEVICE" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
             --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
-          xcrun simctl install "$DEVICE" ios/build/Build/Products/Debug-iphonesimulator/Lacet.app
+          xcrun simctl install "$DEVICE" ios/build/Build/Products/Debug-iphonesimulator/Loop.app
           xcrun simctl privacy "$DEVICE" grant location "$BUNDLE_ID" || true
           xcrun simctl location "$DEVICE" set 48.8708,2.3655 || true
           mkdir -p ios/screenshots
           shoot() {
             xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" || true
-            xcrun simctl launch "$DEVICE" "$BUNDLE_ID" -LacetDemo "$1"
+            xcrun simctl launch "$DEVICE" "$BUNDLE_ID" -LoopDemo "$1"
             sleep "$2"
             xcrun simctl io "$DEVICE" screenshot "ios/screenshots/$3.png"
           }
           xcrun simctl ui "$DEVICE" appearance light
           # premier lancement à blanc : le simulateur met du temps à ouvrir une app neuve
-          xcrun simctl launch "$DEVICE" "$BUNDLE_ID" -LacetDemo plan
+          xcrun simctl launch "$DEVICE" "$BUNDLE_ID" -LoopDemo plan
           sleep 30
           shoot plan 15 1-objectif
           shoot results 35 2-parcours

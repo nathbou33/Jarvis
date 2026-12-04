@@ -265,7 +265,7 @@ struct StatsTab: View {
                 }
             }
             if model.gear.isEmpty {
-                Text("Ajoute tes chaussures ou ton vélo : Lacet compte leurs kilomètres et te prévient quand il est temps de les changer.")
+                Text("Ajoute tes chaussures ou ton vélo : Loop compte leurs kilomètres et te prévient quand il est temps de les changer.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
