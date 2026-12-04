@@ -1,4 +1,4 @@
-/* Lacet (web) — export GPX (parcours pour une montre/Komoot, activité pour Strava) */
+/* Loop (web) — export GPX (parcours pour une montre/Komoot, activité pour Strava) */
 (function (root, factory) {
   var mod = factory();
   if (typeof module === 'object' && module.exports) module.exports = mod;
@@ -14,7 +14,7 @@
 
   function header(name, time) {
     return '<?xml version="1.0" encoding="UTF-8"?>\n' +
-      '<gpx version="1.1" creator="Lacet" xmlns="http://www.topografix.com/GPX/1/1" ' +
+      '<gpx version="1.1" creator="Loop" xmlns="http://www.topografix.com/GPX/1/1" ' +
       'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" ' +
       'xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">\n' +
       '  <metadata><name>' + esc(name) + '</name>' + (time ? '<time>' + time + '</time>' : '') + '</metadata>\n';

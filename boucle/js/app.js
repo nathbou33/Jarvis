@@ -1,4 +1,4 @@
-/* Lacet (web) — interface */
+/* Loop (web) — interface */
 (function () {
   'use strict';
 

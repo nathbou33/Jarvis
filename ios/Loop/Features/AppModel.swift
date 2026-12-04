@@ -153,6 +153,7 @@ final class AppModel {
     let generator = RouteGenerator()
     let elevationService = ElevationService()
     let weatherService = WeatherService()
+    let liveActivity = LiveActivityController()
 
     init() {
         let disk = Store()

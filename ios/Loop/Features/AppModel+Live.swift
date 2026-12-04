@@ -53,6 +53,9 @@ extension AppModel {
         location.startTracking()
         camera = CameraRequest(kind: .follow)
         persistLive(force: true)
+        if !isDemo, let state = liveActivityState() {
+            liveActivity.start(title: "\(session.plan.sport.label) · \(Format.distance(session.route.distance, digits: 1))", state: state)
+        }
     }
 
     private func handle(_ l: CLLocation) {
@@ -83,6 +86,7 @@ extension AppModel {
             guide(&guided, at: c)
             live = guided
         }
+        refreshLiveActivity()
         persistLive()
     }
 
@@ -141,6 +145,7 @@ extension AppModel {
         }
         live = session
         persistLive(force: true)
+        refreshLiveActivity(force: true)
     }
 
     /// Sauvegarde l'activité en cours (au plus toutes les 10 s, sauf si `force`).
@@ -156,6 +161,7 @@ extension AppModel {
     func finishLive() {
         guard var session = live else { return }
         location.stopTracking()
+        liveActivity.end()
         live = nil
         store.remove(.live)
         let now = Date()

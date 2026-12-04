@@ -6,8 +6,38 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		B0C1E000000000000000002D /* LoopWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B0C1E0000000000000000021 /* LoopWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B0C1E000000000000000002F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B0C1E0000000000000000009 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B0C1E0000000000000000025;
+			remoteInfo = LoopWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B0C1E000000000000000002C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B0C1E000000000000000002D /* LoopWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		B0C1E0000000000000000001 /* Loop.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Loop.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0C1E0000000000000000021 /* LoopWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LoopWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0C1E0000000000000000024 /* LoopWidgets-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "LoopWidgets-Info.plist"; sourceTree = "<group>"; };
 		B0C1E0000000000000000011 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -17,10 +47,27 @@
 			path = Loop;
 			sourceTree = "<group>";
 		};
+		B0C1E0000000000000000022 /* LoopWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LoopWidgets;
+			sourceTree = "<group>";
+		};
+		B0C1E0000000000000000023 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		B0C1E0000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B0C1E0000000000000000027 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -34,6 +81,8 @@
 			isa = PBXGroup;
 			children = (
 				B0C1E0000000000000000002 /* Loop */,
+				B0C1E0000000000000000023 /* Shared */,
+				B0C1E0000000000000000022 /* LoopWidgets */,
 				B0C1E0000000000000000012 /* Config */,
 				B0C1E0000000000000000005 /* Products */,
 			);
@@ -43,6 +92,7 @@
 			isa = PBXGroup;
 			children = (
 				B0C1E0000000000000000001 /* Loop.app */,
+				B0C1E0000000000000000021 /* LoopWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -51,6 +101,7 @@
 			isa = PBXGroup;
 			children = (
 				B0C1E0000000000000000011 /* Info.plist */,
+				B0C1E0000000000000000024 /* LoopWidgets-Info.plist */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -65,13 +116,16 @@
 				B0C1E0000000000000000007 /* Sources */,
 				B0C1E0000000000000000003 /* Frameworks */,
 				B0C1E0000000000000000008 /* Resources */,
+				B0C1E000000000000000002C /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B0C1E000000000000000002E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				B0C1E0000000000000000002 /* Loop */,
+				B0C1E0000000000000000023 /* Shared */,
 			);
 			name = Loop;
 			packageProductDependencies = (
@@ -79,6 +133,29 @@
 			productName = Loop;
 			productReference = B0C1E0000000000000000001 /* Loop.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B0C1E0000000000000000025 /* LoopWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0C1E0000000000000000029 /* Build configuration list for PBXNativeTarget "LoopWidgets" */;
+			buildPhases = (
+				B0C1E0000000000000000026 /* Sources */,
+				B0C1E0000000000000000027 /* Frameworks */,
+				B0C1E0000000000000000028 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B0C1E0000000000000000022 /* LoopWidgets */,
+				B0C1E0000000000000000023 /* Shared */,
+			);
+			name = LoopWidgets;
+			packageProductDependencies = (
+			);
+			productName = LoopWidgets;
+			productReference = B0C1E0000000000000000021 /* LoopWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -91,6 +168,9 @@
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					B0C1E0000000000000000006 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					B0C1E0000000000000000025 = {
 						CreatedOnToolsVersion = 16.0;
 					};
 				};
@@ -110,12 +190,20 @@
 			projectRoot = "";
 			targets = (
 				B0C1E0000000000000000006 /* Loop */,
+				B0C1E0000000000000000025 /* LoopWidgets */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		B0C1E0000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B0C1E0000000000000000028 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -132,13 +220,29 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B0C1E0000000000000000026 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B0C1E000000000000000002E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B0C1E0000000000000000025 /* LoopWidgets */;
+			targetProxy = B0C1E000000000000000002F /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		B0C1E000000000000000000C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				APP_BUNDLE_ID = com.nathbou33.lacet;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -172,6 +276,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				APP_BUNDLE_ID = com.nathbou33.lacet;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -207,6 +312,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Loop;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Loop utilise ta position pour tracer des parcours autour de toi et suivre ton activité, même écran verrouillé.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -217,7 +323,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.nathbou33.lacet;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -242,6 +348,7 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Loop;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Loop utilise ta position pour tracer des parcours autour de toi et suivre ton activité, même écran verrouillé.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -252,12 +359,66 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.nathbou33.lacet;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		B0C1E000000000000000002A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/LoopWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Loop;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).LoopWidgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B0C1E000000000000000002B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/LoopWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Loop;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).LoopWidgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -281,6 +442,15 @@
 			buildConfigurations = (
 				B0C1E000000000000000000C /* Debug */,
 				B0C1E000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B0C1E0000000000000000029 /* Build configuration list for PBXNativeTarget "LoopWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B0C1E000000000000000002A /* Debug */,
+				B0C1E000000000000000002B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

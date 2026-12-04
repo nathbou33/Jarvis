@@ -1,4 +1,4 @@
-/* Lacet (web) — génération automatique de parcours (OSRM) et dénivelé (Open-Meteo) */
+/* Loop (web) — génération automatique de parcours (OSRM) et dénivelé (Open-Meteo) */
 (function (root, factory) {
   var isNode = typeof module === 'object' && module.exports;
   var geo = isNode ? require('./geo.js') : root.Boucle.geo;

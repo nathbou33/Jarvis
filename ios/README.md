@@ -1,13 +1,13 @@
-# Lacet pour iPhone
+# Loop pour iPhone
 
 App iPhone native (SwiftUI, iOS 17 et plus) qui trace automatiquement un parcours de marche, de course ou de vélo
 autour de chez toi selon ta distance, ta durée ou ton allure, puis te suit au GPS pendant la sortie.
 
 | Écran | Ce qu'on y fait |
 |---|---|
-| Carte › Objectif | départ (position, domicile, adresse ou point sur la carte), sport, objectif **Distance**, **Durée** ou **Chrono** avec gros boutons − / + (maintenir pour aller vite) et raccourcis (5 km, 10 km, semi…), boucle ou aller-retour |
+| Carte › Objectif | départ (position, domicile, adresse ou point sur la carte), **points de passage**, météo, musique (Spotify, Deezer, Apple Music, YouTube Music), option « nouvelles rues », sport, objectif **Distance**, **Durée** ou **Chrono** avec gros boutons − / + (maintenir pour aller vite) et raccourcis (5 km, 10 km, semi…), boucle ou aller-retour |
 | Carte › Parcours | 3 propositions sur la carte Plans, temps estimé, dénivelé et profil interactif, enregistrer, partager en GPX |
-| Carte › En direct | chrono, distance, allure, **avance ou retard sur l'objectif**, distance restante, heure d'arrivée, alerte hors parcours, annonces vocales, fonctionne **écran verrouillé** |
+| Carte › En direct | **guidage GPS virage par virage** (bandeau, voix, carte orientée, recalcul automatique), temps restant, heure d'arrivée, km faits et restants, allure, avance ou retard sur l'objectif, bouton « Rentrer », **écran verrouillé et Dynamic Island** |
 | Carte › Bilan | **records battus** et **badges gagnés**, temps par kilomètre, image à partager en story |
 | Activités | historique avec la forme de chaque tracé, fiche détaillée (carte, records de la sortie, allure au km, ressenti, notes, matériel), parcours enregistrés |
 | Progrès | objectif de la semaine et série de semaines actives, distance par semaine, courbe d'allure, totaux, **records personnels** (400 m → marathon), 21 badges, usure des chaussures et du vélo, carte de toutes tes traces |
@@ -18,8 +18,8 @@ Les captures d'écran générées automatiquement sont dans [`screenshots/`](scr
 
 ```
 ios/
-├── Lacet.xcodeproj         projet Xcode (ouvre ce fichier)
-├── Lacet/
+├── Loop.xcodeproj          projet Xcode (ouvre ce fichier)
+├── Loop/
 │   ├── App/                point d'entrée
 │   ├── Core/               moteur sans interface : géométrie, objectif, génération des parcours,
 │   │                       dénivelé, suivi en direct, records, statistiques, badges, matériel,
@@ -27,6 +27,8 @@ ios/
 │   ├── Services/           GPS, voix, recherche d'adresse, sauvegarde
 │   ├── Features/           écrans SwiftUI (onglets Carte, Activités, Progrès) et état de l'app (AppModel)
 │   └── Resources/          icône, logo, couleur, manifeste de confidentialité
+├── LoopWidgets/            écran verrouillé et Dynamic Island pendant la sortie
+├── Shared/                 données partagées entre l'app et LoopWidgets
 ├── Config/Info.plist       modes d'arrière-plan (GPS, voix)
 ├── Package.swift           pour lancer les tests du moteur : `swift test`
 └── Tests/                  tests du moteur (Swift Testing)
@@ -38,10 +40,10 @@ Le résultat est écrit dans [`ci/report.md`](ci/report.md).
 
 ## L'essayer sur ton iPhone (gratuit)
 
-1. Sur un Mac, installe **Xcode** (App Store, gratuit) puis ouvre `ios/Lacet.xcodeproj`.
-2. Sélectionne la cible **Lacet** › onglet **Signing & Capabilities** › **Team** : choisis ton identifiant Apple
-   (« Add an Account… » si besoin). Si Xcode dit que l'identifiant `com.nathbou33.lacet` est pris, remplace-le
-   par un autre, par exemple `com.tonnom.lacet`.
+1. Sur un Mac, installe **Xcode** (App Store, gratuit) puis ouvre `ios/Loop.xcodeproj`.
+2. Sélectionne la cible **Loop** › onglet **Signing & Capabilities** › **Team** : choisis ton identifiant Apple
+   (« Add an Account… » si besoin). Fais pareil pour la cible **LoopWidgets** (l'écran verrouillé). Si Xcode dit que l'identifiant `com.nathbou33.lacet` est pris, change le réglage **APP_BUNDLE_ID**
+   du projet (icône bleue Loop › PROJECT › Build Settings), par exemple `com.tonnom.loop` : l'app et LoopWidgets suivent.
 3. Branche ton iPhone, choisis-le en haut de la fenêtre et appuie sur ▶︎.
 4. Sur l'iPhone : Réglages › Général › VPN et gestion de l'appareil › fais confiance à ton compte développeur.
 
@@ -52,7 +54,7 @@ Avec un compte Apple gratuit, l'app reste installée 7 jours ; il suffit de la r
 Il faut un **compte Apple Developer** (99 €/an) : <https://developer.apple.com/programs/>.
 
 1. **Créer la fiche** sur <https://appstoreconnect.apple.com> › Apps › « + » › Nouvelle app :
-   plateforme iOS, nom (par ex. « Lacet – Parcours running », le nom doit être unique sur l'App Store),
+   plateforme iOS, nom (par ex. « Loop – Parcours running », le nom doit être unique sur l'App Store),
    langue française, l'identifiant de bundle choisi dans Xcode, une référence (SKU) au choix.
 2. **Envoyer l'app** : dans Xcode, choisis « Any iOS Device (arm64) » puis **Product › Archive**.
    Dans la fenêtre qui s'ouvre : **Distribute App › App Store Connect › Upload**.
@@ -74,11 +76,11 @@ Il faut un **compte Apple Developer** (99 €/an) : <https://developer.apple.com
 **Sous-titre** : Tes parcours de course autour de chez toi
 
 **Description** :
-> Dis à Lacet ce que tu veux faire : une sortie de 10 km, 45 minutes de course à 5:30/km, une heure de marche
-> ou 40 km de vélo. Lacet trace aussitôt trois parcours en boucle (ou en aller-retour) qui partent de chez toi,
+> Dis à Loop ce que tu veux faire : une sortie de 10 km, 45 minutes de course à 5:30/km, une heure de marche
+> ou 40 km de vélo. Loop trace aussitôt trois parcours en boucle (ou en aller-retour) qui partent de chez toi,
 > avec la distance réelle, le temps estimé à ton allure et le dénivelé.
 >
-> Pendant la sortie, Lacet te guide sur la carte, même écran verrouillé : chrono, distance, allure moyenne,
+> Pendant la sortie, Loop te guide sur la carte, même écran verrouillé : chrono, distance, allure moyenne,
 > avance ou retard sur ton objectif, et annonces vocales à chaque kilomètre. Si tu t'éloignes du parcours,
 > l'app te prévient.
 >
@@ -89,7 +91,7 @@ Il faut un **compte Apple Developer** (99 €/an) : <https://developer.apple.com
 **Mots-clés** : course,running,parcours,boucle,footing,vélo,marche,record,allure,gpx
 
 **Notes pour la vérification** :
-> Lacet est une app de course, marche et vélo. Le mode d'arrière-plan « location » sert à enregistrer la sortie
+> Loop est une app de course, marche et vélo. Le mode d'arrière-plan « location » sert à enregistrer la sortie
 > (distance, allure, tracé) lorsque l'utilisateur verrouille son iPhone pendant l'effort, comme une montre de sport.
 > Le suivi ne démarre que lorsque l'utilisateur appuie sur « Démarrer » et s'arrête avec « Terminer ».
 > Le mode « audio » sert aux annonces vocales à chaque kilomètre pendant la sortie.
@@ -101,9 +103,9 @@ Il faut un **compte Apple Developer** (99 €/an) : <https://developer.apple.com
 Les itinéraires sont calculés par les serveurs OSRM communautaires de FOSSGIS (ceux d'openstreetmap.org),
 gratuits et sans clé, mais prévus pour un usage modéré. Si l'app attire beaucoup d'utilisateurs, passe à un
 service avec clé (GraphHopper, OpenRouteService, Stadia Maps) ou à ton propre serveur OSRM : il suffit de changer
-les adresses dans `Lacet/Core/Routing.swift` (`RouteGenerator.routers`).
+les adresses dans `Loop/Core/Routing.swift` (`RouteGenerator.routers`).
 
 ## Mode démo
 
-Lancée avec l'argument `-LacetDemo plan|results|live|summary|activites|detail|progres` (Xcode › Product › Scheme › Edit Scheme › Arguments),
+Lancée avec l'argument `-LoopDemo plan|results|live|summary|activites|detail|progres` (Xcode › Product › Scheme › Edit Scheme › Arguments),
 l'app affiche un exemple autour du canal Saint-Martin à Paris, avec un historique fictif de 10 semaines (rien n'est enregistré). C'est ce qui sert à produire les captures d'écran.

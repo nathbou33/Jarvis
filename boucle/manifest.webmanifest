@@ -1,7 +1,7 @@
 {
-  "name": "Lacet — parcours autour de chez toi",
-  "short_name": "Lacet",
-  "description": "Choisis ton sport, ta distance, ton temps ou ton allure : Lacet trace un parcours autour de chez toi.",
+  "name": "Loop — parcours autour de chez toi",
+  "short_name": "Loop",
+  "description": "Choisis ton sport, ta distance, ton temps ou ton allure : Loop trace un parcours autour de chez toi.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

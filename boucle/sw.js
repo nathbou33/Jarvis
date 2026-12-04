@@ -1,6 +1,6 @@
 /* Boucle — service worker : l'application s'ouvre même hors connexion
    (la carte et le calcul d'itinéraires, eux, ont besoin d'internet). */
-var CACHE = 'lacet-v2';
+var CACHE = 'loop-v3';
 var SHELL = [
   './',
   'index.html',

@@ -1,4 +1,4 @@
-/* Lacet (web) — sauvegarde locale (réglages, parcours enregistrés, activités) */
+/* Loop (web) — sauvegarde locale (réglages, parcours enregistrés, activités) */
 (function (root, factory) {
   var mod = factory();
   if (typeof module === 'object' && module.exports) module.exports = mod;

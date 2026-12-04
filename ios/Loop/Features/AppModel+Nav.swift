@@ -172,6 +172,7 @@ extension AppModel {
             }
             live = s
             persistLive(force: true)
+            refreshLiveActivity(force: true)
         }
     }
 
@@ -190,6 +191,7 @@ extension AppModel {
                 apply(route, to: &s)
                 live = s
                 persistLive(force: true)
+                refreshLiveActivity(force: true)
                 speaker.say("Retour au départ : \(spoken(route.distance)).")
                 show("Retour au départ : \(Format.distance(route.distance, digits: 1)).")
             } catch {
@@ -208,5 +210,35 @@ extension AppModel {
         s.offAlerted = false
         routes = [route]
         selectedID = route.id
+    }
+
+    // MARK: Écran verrouillé
+
+    /// État affiché sur l'écran verrouillé et dans la Dynamic Island.
+    func liveActivityState(at date: Date = Date()) -> LoopNavAttributes.ContentState? {
+        guard let live else { return nil }
+        let s = live.tracker.stats(at: date)
+        let next = settings.guidance ? Navigation.next(live.maneuvers, after: live.tracker.along) : nil
+        let left = timeRemaining(s)
+        let instruction: String
+        if let next, next.kind != .arrive { instruction = next.instruction }
+        else if live.returningHome { instruction = "Retour au départ" }
+        else { instruction = "Suis le tracé" }
+        return LoopNavAttributes.ContentState(
+            instruction: instruction,
+            symbol: next.map { $0.kind == .arrive ? "flag.checkered" : $0.symbol } ?? "figure.run",
+            turnDistance: next.map { Navigation.shortDistance(max(0, $0.along - live.tracker.along)) } ?? "",
+            remaining: s.remaining.map { Format.distance($0, digits: 1) } ?? Format.distance(s.distance, digits: 2),
+            arrival: left.map { date.addingTimeInterval($0).formatted(.dateTime.hour().minute().locale(Locale(identifier: "fr_FR"))) } ?? "–",
+            timerStart: date.addingTimeInterval(-s.elapsed),
+            paused: live.tracker.isPaused,
+            elapsed: Format.clock(s.elapsed),
+            progress: s.progress ?? 0
+        )
+    }
+
+    func refreshLiveActivity(force: Bool = false) {
+        guard !isDemo, let state = liveActivityState() else { return }
+        liveActivity.update(state, force: force)
     }
 }

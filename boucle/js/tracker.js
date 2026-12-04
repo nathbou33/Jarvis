@@ -1,4 +1,4 @@
-/* Lacet (web) — enregistrement d'une activité en direct (GPS) et comparaison à l'objectif */
+/* Loop (web) — enregistrement d'une activité en direct (GPS) et comparaison à l'objectif */
 (function (root, factory) {
   var isNode = typeof module === 'object' && module.exports;
   var geo = isNode ? require('./geo.js') : root.Boucle.geo;

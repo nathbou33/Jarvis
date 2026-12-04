@@ -1,4 +1,4 @@
-/* Lacet (web) — sports, allures et formats d'affichage */
+/* Loop (web) — sports, allures et formats d'affichage */
 (function (root, factory) {
   var mod = factory();
   if (typeof module === 'object' && module.exports) module.exports = mod;
