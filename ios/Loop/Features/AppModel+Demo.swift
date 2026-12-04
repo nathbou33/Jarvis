@@ -27,9 +27,11 @@ extension AppModel {
         target.apply(.pace, Format.speedFromPace(330), mode: .distance)
         guard mode != "plan" else { return }
 
-        guard let found = try? await generator.generate(start: start, target: 8000, profile: .foot, type: .loop, baseBearing: 20, seed: 7,
-                                                        via: [via.coordinate]),
-              let route = found.first else { return }
+        let main = await demoRoutes("principal", {
+            try await self.generator.generate(start: start, target: 8000, profile: .foot, type: .loop, baseBearing: 20, seed: 7,
+                                              via: [via.coordinate])
+        })
+        guard let found = main, let route = found.first else { return }
         let plan = Plan(sport: .run, type: .loop, distanceKm: 8, speedKmh: target.speedKmh)
 
         if mode == "results" {
@@ -39,7 +41,9 @@ extension AppModel {
         }
 
         // Historique de 10 semaines sur les boucles trouvées.
-        let others = (try? await generator.generate(start: start, target: 5000, profile: .foot, type: .loop, baseBearing: 200, seed: 11)) ?? []
+        let others = await demoRoutes("historique", {
+            try await self.generator.generate(start: start, target: 5000, profile: .foot, type: .loop, baseBearing: 200, seed: 11)
+        }) ?? []
         let loops = found + others
         seedHistory(loops: loops.map(\.coords))
         savedRoutes = found.prefix(2).map {
@@ -76,6 +80,24 @@ extension AppModel {
         default:
             break
         }
+    }
+
+    /// Parcours de démonstration : gardés en cache entre deux lancements (les captures relancent
+    /// l'app plusieurs fois) et redemandés en cas de refus temporaire du serveur.
+    private func demoRoutes(_ key: String, _ make: () async throws -> [PlannedRoute]) async -> [PlannedRoute]? {
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        let url = dir.appendingPathComponent("demo-\(key).json")
+        if let data = try? Data(contentsOf: url), let cached = try? JSONDecoder().decode([PlannedRoute].self, from: data), !cached.isEmpty {
+            return cached
+        }
+        for attempt in 0..<4 {
+            if let routes = try? await make(), !routes.isEmpty {
+                if let data = try? JSONEncoder().encode(routes) { try? data.write(to: url) }
+                return routes
+            }
+            try? await Task.sleep(nanoseconds: UInt64(4 + attempt * 4) * 1_000_000_000)
+        }
+        return nil
     }
 
     /// Trace simulée le long d'un parcours, autour d'une vitesse moyenne (m/s).
