@@ -159,6 +159,12 @@ enum RecordSource: String, CaseIterable {
     var entriesData: Data = Data()
     var avgHeartRate: Double?
     var note: String = ""
+    /// Friends who trained on this phone: their sets, per friend.
+    var crewData: Data = Data()
+    /// Names of everyone who trained with the user (same phone or their own iPhone).
+    var partners: [String] = []
+    /// Duration the user asked for, in minutes.
+    var targetMinutes: Int?
 
     init(date: Date, end: Date, templateID: UUID?, name: String, isOptional: Bool, entries: [LoggedExercise]) {
         self.date = date
@@ -172,6 +178,11 @@ enum RecordSource: String, CaseIterable {
     var entries: [LoggedExercise] {
         get { JSON.decode([LoggedExercise].self, entriesData) ?? [] }
         set { entriesData = JSON.encode(newValue) }
+    }
+
+    var crew: [CrewLog] {
+        get { JSON.decode([CrewLog].self, crewData) ?? [] }
+        set { crewData = JSON.encode(newValue) }
     }
 
     var volume: Double { entries.reduce(0) { $0 + $1.volume } }
@@ -232,8 +243,73 @@ enum RecordSource: String, CaseIterable {
     }
 }
 
+/// What a friend lifted during a shared workout on this phone.
+struct CrewLog: Codable, Hashable {
+    var friendID: UUID
+    var name: String
+    var entries: [LoggedExercise]
+    var volume: Double { entries.reduce(0) { $0 + $1.volume } }
+    var setCount: Int { entries.reduce(0) { $0 + $1.sets.count } }
+}
+
+/// A max a friend entered (so Jarvis can compute their loads from the first workout).
+struct FriendRecord: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var exerciseID: String
+    var weight: Double
+    var reps: Int
+    var date: Date
+    var oneRM: Double { Strength.oneRM(weight: weight, reps: reps) }
+}
+
+/// A training partner who works out on the user's phone.
+@Model final class Friend {
+    var id: UUID = UUID()
+    var name: String = ""
+    var colorIndex: Int = 0
+    var createdAt: Date = Date()
+    var recordsData: Data = Data()
+
+    init(name: String, colorIndex: Int) {
+        self.name = name
+        self.colorIndex = colorIndex
+    }
+
+    var records: [FriendRecord] {
+        get { JSON.decode([FriendRecord].self, recordsData) ?? [] }
+        set { recordsData = JSON.encode(newValue) }
+    }
+}
+
+struct Meal: Codable, Hashable, Identifiable {
+    var id = UUID()
+    var time: Date
+    var name: String
+    var protein: Double
+    var kcal: Double
+}
+
+/// One day of nutrition tracking.
+@Model final class NutritionDay {
+    var id: UUID = UUID()
+    var day: Date = Date()
+    var water: Double = 0
+    var mealsData: Data = Data()
+
+    init(day: Date) { self.day = Calendar.current.startOfDay(for: day) }
+
+    var meals: [Meal] {
+        get { JSON.decode([Meal].self, mealsData) ?? [] }
+        set { mealsData = JSON.encode(newValue) }
+    }
+
+    var protein: Double { meals.reduce(0) { $0 + $1.protein } }
+    var kcal: Double { meals.reduce(0) { $0 + $1.kcal } }
+}
+
 enum JarvisSchema {
     static let models: [any PersistentModel.Type] = [
         Profile.self, Gym.self, WorkoutTemplate.self, WorkoutSession.self, PersonalRecord.self, BodyEntry.self, CoachMessage.self,
+        Friend.self, NutritionDay.self,
     ]
 }

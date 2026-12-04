@@ -132,6 +132,11 @@ struct RecordDetailView: View {
 
                 Button { showPercent = true } label: { Label("Générer des séries en %", systemImage: "percent").frame(maxWidth: .infinity) }
                     .buttonStyle(.neon(JarvisPalette.gold))
+                if let best = records.max(by: { $0.oneRM < $1.oneRM }) {
+                    ShareCardButton("Partager mon record") {
+                        PRShareCard(exercise: def?.name ?? best.exerciseName, weight: best.weight, reps: best.reps, oneRM: best.oneRM, date: best.date)
+                    }
+                }
 
                 Card {
                     HUDLabel("Tes charges pour N répétitions")

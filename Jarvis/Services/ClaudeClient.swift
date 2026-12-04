@@ -87,8 +87,8 @@ struct ClaudeClient {
         let date: String
     }
 
-    /// Reads every personal record on a photo (notes, whiteboard, screenshot of another app…).
-    func extractRecords(jpeg: Data) async throws -> [AIRecord] {
+    /// Reads every personal record on a photo. `ocrText` is what the iPhone already read, to help with small print.
+    func extractRecords(jpeg: Data, ocrText: String = "") async throws -> [AIRecord] {
         let ids = ExerciseLibrary.all.map(\.id) + ["unknown"]
         let catalog = ExerciseLibrary.all.map { "\($0.id): \($0.name)" }.joined(separator: "\n")
         let schema: [String: Any] = [
@@ -99,10 +99,10 @@ struct ClaudeClient {
                     "items": [
                         "type": "object",
                         "properties": [
-                            "exercise_text": ["type": "string", "description": "Exercise as written on the photo"],
+                            "exercise_text": ["type": "string", "description": "Exercise exactly as written on the photo"],
                             "exercise_id": ["type": "string", "enum": ids],
-                            "weight_kg": ["type": "number", "description": "Load in kg (convert lb). 0 for bodyweight."],
-                            "reps": ["type": "integer", "description": "Repetitions of that set (1 for a max)."],
+                            "weight_kg": ["type": "number", "description": "Load in kg (convert lb × 0.4536). For dumbbells, the weight of one dumbbell. Added weight for weighted pull-ups/dips; 0 for bodyweight."],
+                            "reps": ["type": "integer", "description": "Repetitions of that set (1 for a max / PR without reps)."],
                             "date": ["type": "string", "description": "YYYY-MM-DD if visible, otherwise empty string"],
                         ],
                         "required": ["exercise_text", "exercise_id", "weight_kg", "reps", "date"],
@@ -113,16 +113,32 @@ struct ClaudeClient {
             "required": ["records"],
             "additionalProperties": false,
         ]
-        let prompt = """
-        This photo shows a person's strength-training personal records (handwritten notes, a whiteboard, a gym screen or a screenshot, often in French).
-        List every lift with its load and repetitions. When one exercise shows several sets, return only its best set.
-        Map each exercise to the closest id from this catalog, or "unknown":
+        var prompt = """
+        This image comes from a French lifter who wants to import their personal records (PRs) into their training app.
+        It can be: a screenshot of another workout app (Strong, Hevy, Fitbod, Apple Notes, a gym app such as Fitness Park or Basic-Fit), \
+        a photo of a whiteboard or screen at the gym, a handwritten notebook, or a table with several people.
+
+        Extract every lift with its load and repetitions:
+        - Workout logs list several sets per exercise ("1  80 kg × 8", "80kg x 8", "3x8 @ 80"): return only the heaviest set of each exercise \
+        (highest estimated 1RM), and ignore warm-up sets (marked W or échauffement).
+        - "3x8 80kg" means 3 sets of 8 reps at 80 kg: reps = 8.
+        - Columns such as "Volume", "e1RM", "1RM", "Best", "Previous" or totals are not sets; use them only if no set is shown \
+        (then reps = 1 with the 1RM value).
+        - A board with exercises as columns and people as rows: return the row of the user if a name matches, otherwise every row, \
+        and put the person's name at the start of exercise_text.
+        - French abbreviations: DC = développé couché, DI = développé incliné, DM = développé militaire, SDT = soulevé de terre, \
+        tirage vertical = lat pulldown, rowing = row, élévations latérales = lateral raises, poulie = cable, haltères = dumbbells.
+        - Pick the variant that matches the equipment in parentheses (Barbell / Dumbbell / Machine / Cable / Smith).
+        Map each exercise to the closest id of this catalog, or "unknown" if none fits:
         \(catalog)
         """
+        if !ocrText.isEmpty {
+            prompt += "\n\nText already read on the image by the phone (may contain mistakes, rows are in reading order):\n" + String(ocrText.prefix(4000))
+        }
         let body: [String: Any] = [
             "model": Self.model,
             "max_tokens": 16000,
-            "output_config": ["effort": "medium", "format": ["type": "json_schema", "schema": schema]],
+            "output_config": ["effort": "high", "format": ["type": "json_schema", "schema": schema]],
             "messages": [[
                 "role": "user",
                 "content": [
@@ -131,16 +147,60 @@ struct ClaudeClient {
                 ],
             ]],
         ]
+        let text = try await structuredText(body)
+        struct Wrapper: Decodable { let records: [AIRecord] }
+        guard let d = text.data(using: .utf8), let w = try? JSONDecoder().decode(Wrapper.self, from: d) else { throw Failure.empty }
+        return w.records
+    }
+
+    // MARK: Meal estimate
+
+    struct MealEstimate: Decodable {
+        let name: String
+        let protein_g: Double
+        let kcal: Double
+    }
+
+    /// Estimates protein and calories of a meal from a description and/or a photo.
+    func estimateMeal(text: String, jpeg: Data?) async throws -> MealEstimate {
+        let schema: [String: Any] = [
+            "type": "object",
+            "properties": [
+                "name": ["type": "string", "description": "Short French name of the meal"],
+                "protein_g": ["type": "number"],
+                "kcal": ["type": "number"],
+            ],
+            "required": ["name", "protein_g", "kcal"],
+            "additionalProperties": false,
+        ]
+        var content: [[String: Any]] = []
+        if let jpeg {
+            content.append(["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": jpeg.base64EncodedString()]])
+        }
+        content.append(["type": "text", "text": """
+        Estimate the protein (grams) and energy (kcal) of this meal for a person tracking their nutrition while building muscle. \
+        Use typical French portions when quantities are missing. Description: \(text.isEmpty ? "(see photo)" : text)
+        """])
+        let body: [String: Any] = [
+            "model": Self.model,
+            "max_tokens": 4000,
+            "output_config": ["effort": "low", "format": ["type": "json_schema", "schema": schema]],
+            "messages": [["role": "user", "content": content]],
+        ]
+        let out = try await structuredText(body)
+        guard let d = out.data(using: .utf8), let m = try? JSONDecoder().decode(MealEstimate.self, from: d) else { throw Failure.empty }
+        return m
+    }
+
+    /// Sends a request with a JSON-schema output and returns the JSON text.
+    private func structuredText(_ body: [String: Any]) async throws -> String {
         let (data, resp) = try await URLSession.shared.data(for: request(body))
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else { throw Failure.http(code, Self.errorMessage(data)) }
         guard let j = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Failure.empty }
         if j["stop_reason"] as? String == "refusal" { throw Failure.refusal }
         let blocks = j["content"] as? [[String: Any]] ?? []
-        let text = blocks.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }.joined()
-        struct Wrapper: Decodable { let records: [AIRecord] }
-        guard let d = text.data(using: .utf8), let w = try? JSONDecoder().decode(Wrapper.self, from: d) else { throw Failure.empty }
-        return w.records
+        return blocks.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }.joined()
     }
 
     // MARK: Coach chat (streaming)

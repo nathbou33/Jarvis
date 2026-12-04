@@ -138,10 +138,11 @@ enum ExerciseLibrary {
         // Biceps
         ex("ezCurl", "Curl barre EZ", .biceps, [], [.ezBar], inc: 1.25, cue: "Coudes fixes, pas d'élan.", aliases: ["curl ez", "curl barre", "barbell curl"]),
         ex("inclineCurl", "Curl incliné haltères", .biceps, [], [.dumbbells, .inclineBench], inc: 1, cue: "Banc à 45°, bras derrière le corps : gros étirement.", aliases: ["curl incline"]),
+        ex("dbCurl", "Curl haltères", .biceps, [], [.dumbbells], inc: 1, cue: "Supination en montant, coudes fixes, descente lente.", aliases: ["curl halteres", "dumbbell curl"]),
         ex("hammerCurl", "Curl marteau", .biceps, [], [.dumbbells], inc: 1, cue: "Prise neutre, monte jusqu'à l'épaule.", aliases: ["curl marteau", "hammer curl", "hammer"]),
         ex("preacherCurl", "Curl pupitre", .biceps, [], [.preacherBench, .ezBar], inc: 1.25, cue: "Descends presque bras tendu, sans rebond.", aliases: ["curl pupitre", "preacher", "larry scott"]),
         ex("cableCurl", "Curl poulie", .biceps, [], [.cableStation], inc: 2.5, cue: "Tension constante, contracte fort en haut.", aliases: ["curl poulie", "cable curl"]),
-        ex("bicepsMachine", "Curl machine", .biceps, [], [.bicepsMachine], inc: 2.5, cue: "Coudes alignés avec l'axe de la machine.", aliases: ["machine biceps"]),
+        ex("bicepsMachine", "Curl biceps machine", .biceps, [], [.bicepsMachine], inc: 2.5, cue: "Coudes alignés avec l'axe de la machine.", aliases: ["machine biceps"]),
         // Triceps
         ex("ropePushdown", "Extension triceps poulie corde", .triceps, [], [.cableStation], inc: 2.5, cue: "Coudes collés, écarte la corde en bas.", aliases: ["extension corde", "pushdown", "triceps poulie", "corde"]),
         ex("overheadCable", "Extension triceps au-dessus de la tête", .triceps, [], [.cableStation], inc: 2.5, cue: "Dos à la poulie, étire le triceps derrière la tête.", aliases: ["extension nuque", "overhead extension", "extension au dessus"]),
@@ -169,17 +170,142 @@ enum ExerciseLibrary {
         all.filter { $0.equipment.allSatisfy { $0 == .bodyweight || equipment.contains($0) } }
     }
 
-    /// Best library match for free text ("DC", "dev couché", "Bench press"…).
-    static func match(_ text: String) -> ExerciseDef? {
-        let t = " " + text.folded + " "
-        var best: (ExerciseDef, Int)?
-        for e in all {
-            for a in e.aliases + [e.name.folded] {
-                let needle = " " + a + " "
-                if t.contains(needle) || (a.count > 5 && t.contains(a)), a.count > (best?.1 ?? 0) { best = (e, a.count) }
+    /// Extra spellings seen in other apps (Strong, Hevy, gym screens), in English and French, already folded.
+    static let extraAliases: [String: [String]] = [
+        "bench": ["bench press", "barbell bench press", "flat bench press", "developpe couche barre", "couche barre", "d c", "dev couche", "developpe couche", "bench barbell", "chest press barbell"],
+        "inclineBench": ["incline bench press", "incline barbell bench press", "incline press barbell", "developpe incline", "dev incline barre"],
+        "dbBench": ["dumbbell bench press", "db bench press", "bench press dumbbell", "developpe couche halteres", "couche halteres", "dc halteres"],
+        "dbIncline": ["incline dumbbell press", "incline dumbbell bench press", "incline bench press dumbbell", "incline press dumbbell", "developpe incline halteres", "incline halteres", "di halteres"],
+        "smithIncline": ["incline bench press smith machine", "smith incline press", "incline smith", "developpe incline smith", "incline press smith", "developpe incline multipower"],
+        "chestPress": ["chest press", "chest press machine", "iso lateral chest press", "seated chest press", "presse pectoraux", "presse pecs", "chest press hammer"],
+        "inclinePressMachine": ["incline chest press", "incline press machine", "incline chest press machine", "iso lateral incline press", "presse inclinee", "presse pectoraux inclinee"],
+        "cableFly": ["cable fly", "cable crossover", "cable fly crossover", "chest fly cable", "standing cable fly", "ecarte poulie", "ecartes poulie", "vis a vis", "poulie vis a vis"],
+        "pecDeck": ["pec deck", "chest fly machine", "butterfly", "machine fly", "pec fly", "fly machine", "ecarte machine", "chest fly"],
+        "dips": ["chest dip", "dip", "dips", "dips lestes", "weighted dips", "triceps dip"],
+        "pullUp": ["pull up", "pull ups", "pullup", "chin up", "chin ups", "weighted pull up", "tractions lestees", "traction lestee", "tractions", "traction"],
+        "latPulldown": ["lat pulldown", "lat pulldown cable", "lat pull down", "wide grip lat pulldown", "tirage vertical", "tirage poitrine", "tirage nuque", "pulldown"],
+        "closeGripPulldown": ["close grip lat pulldown", "lat pulldown close grip", "v bar pulldown", "tirage vertical serre", "tirage prise serree"],
+        "barbellRow": ["bent over row", "bent over row barbell", "barbell row", "pendlay row", "rowing barre", "rowing buste penche"],
+        "dbRow": ["dumbbell row", "one arm dumbbell row", "single arm row", "bent over row dumbbell", "rowing haltere", "rowing un bras"],
+        "seatedRow": ["seated cable row", "seated row", "cable row", "low row", "seated row machine", "iso lateral row", "rowing assis", "tirage horizontal", "poulie basse", "rowing machine"],
+        "tBarRow": ["t bar row", "t-bar row", "rowing t bar", "landmine row"],
+        "straightArmPulldown": ["straight arm pulldown", "cable pullover", "pull over poulie", "pullover"],
+        "ohp": ["overhead press", "overhead press barbell", "military press", "standing press", "strict press", "developpe militaire", "militaire"],
+        "dbShoulderPress": ["seated dumbbell press", "shoulder press dumbbell", "dumbbell shoulder press", "seated overhead press dumbbell", "arnold press", "developpe epaules halteres", "developpe halteres assis"],
+        "shoulderPressMachine": ["shoulder press machine", "machine shoulder press", "shoulder press", "presse epaules", "developpe epaules machine"],
+        "lateralRaise": ["lateral raise", "lateral raise dumbbell", "dumbbell lateral raise", "side lateral raise", "elevations laterales", "elevation laterale", "elevations laterales halteres"],
+        "cableLateral": ["lateral raise cable", "cable lateral raise", "elevations laterales poulie", "laterale poulie"],
+        "lateralMachine": ["lateral raise machine", "machine lateral raise", "elevations laterales machine"],
+        "facePull": ["face pull", "face pull cable", "facepull", "tirage visage"],
+        "reversePecDeck": ["reverse fly machine", "rear delt fly machine", "reverse pec deck", "rear delt machine", "oiseau machine", "pec deck inverse"],
+        "dbRearDelt": ["rear delt fly", "reverse fly dumbbell", "bent over reverse fly", "rear delt raise", "oiseau halteres", "oiseau"],
+        "ezCurl": ["ez bar curl", "bicep curl barbell", "biceps curl barbell", "barbell curl", "curl barre", "curl barre ez", "curl ez"],
+        "inclineCurl": ["incline dumbbell curl", "incline curl", "curl incline"],
+        "hammerCurl": ["hammer curl", "hammer curl dumbbell", "curl marteau"],
+        "preacherCurl": ["preacher curl", "preacher curl ez bar", "scott curl", "curl pupitre", "larry scott"],
+        "cableCurl": ["cable curl", "bicep curl cable", "biceps curl cable", "curl poulie"],
+        "bicepsMachine": ["bicep curl machine", "biceps curl machine", "machine bicep curl"],
+        "dbCurl": ["bicep curl dumbbell", "biceps curl dumbbell", "dumbbell curl", "bicep curl", "biceps curl", "curl halteres", "curl biceps", "curl alterne"],
+        "ropePushdown": ["triceps pushdown", "tricep pushdown", "triceps rope pushdown", "rope pushdown", "cable pushdown", "pushdown", "extension triceps poulie", "extension poulie haute", "triceps poulie", "extension corde"],
+        "overheadCable": ["overhead triceps extension", "triceps extension cable", "overhead cable extension", "extension nuque", "extension triceps nuque"],
+        "skullCrusher": ["skullcrusher", "skull crusher", "lying triceps extension", "barre front", "barre au front"],
+        "closeGripBench": ["close grip bench press", "bench press close grip", "developpe couche serre", "developpe prise serree"],
+        "tricepsMachine": ["triceps dip machine", "seated dip machine", "triceps extension machine", "dips machine", "machine triceps"],
+        "squat": ["squat barbell", "back squat", "high bar squat", "low bar squat", "squat barre", "squat"],
+        "hackSquat": ["hack squat", "hack squat machine"],
+        "legPress": ["leg press", "leg press machine", "presse a cuisses", "presse cuisses", "presse 45"],
+        "rdl": ["romanian deadlift", "rdl", "stiff leg deadlift", "souleve de terre roumain", "sdt roumain", "sdt jambes tendues"],
+        "deadlift": ["deadlift", "deadlift barbell", "conventional deadlift", "sumo deadlift", "souleve de terre", "sdt"],
+        "legExtension": ["leg extension", "leg extension machine", "extension jambes", "extension quadriceps"],
+        "legCurl": ["leg curl", "lying leg curl", "seated leg curl", "hamstring curl", "curl jambes", "curl ischios", "leg curl allonge"],
+        "hipThrust": ["hip thrust", "hip thrust barbell", "glute bridge", "pont fessier"],
+        "calfRaise": ["calf raise", "standing calf raise", "seated calf raise", "mollets", "extension mollets"],
+        "bulgarian": ["bulgarian split squat", "split squat", "fentes bulgares", "fentes"],
+    ]
+
+    private static let cableGear: Set<Equipment> = [.cableStation, .dualCable, .latPulldown, .seatedRow]
+    private static let machineGear: Set<Equipment> = [.chestPressMachine, .inclinePressMachine, .pecDeck, .shoulderPressMachine, .lateralRaiseMachine,
+                                                      .bicepsMachine, .tricepsMachine, .legPress, .hackSquat, .legExtension, .legCurl, .calfMachine, .hipThrustMachine]
+
+    /// Equipment words that tell variants apart ("Bench press (Dumbbell)" vs "(Barbell)").
+    private static func hintMatches(_ hint: Int, _ d: ExerciseDef) -> Bool {
+        switch hint {
+        case 0: return d.equipment.contains(.dumbbells)
+        case 1: return d.isBarbell || d.equipment.contains(.ezBar)
+        case 2: return d.equipment.contains(.smithMachine)
+        case 3: return d.equipment.contains { cableGear.contains($0) }
+        default: return d.equipment.contains { machineGear.contains($0) }
+        }
+    }
+
+    private static let hintWords: [[String]] = [
+        ["dumbbell", "dumbbells", "db", "haltere", "halteres"],
+        ["barbell", "barre"],
+        ["smith", "multipower", "guidee"],
+        ["cable", "poulie", "corde", "rope"],
+        ["machine", "hammer", "technogym", "iso"],
+    ]
+
+    /// Small edit distance (OCR mistakes: "devloppe", "tirag").
+    static func editDistance(_ a: String, _ b: String) -> Int {
+        let a = Array(a), b = Array(b)
+        if a.isEmpty { return b.count }
+        if b.isEmpty { return a.count }
+        var prev = Array(0...b.count)
+        for i in 1...a.count {
+            var cur = [i] + Array(repeating: 0, count: b.count)
+            for j in 1...b.count {
+                cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
+            }
+            prev = cur
+        }
+        return prev[b.count]
+    }
+
+    private static func tokenMatches(_ word: String, in tokens: [String]) -> Bool {
+        tokens.contains { t in
+            t == word || (word.count >= 5 && t.count >= 4 && editDistance(t, word) <= (word.count >= 8 ? 2 : 1))
+        }
+    }
+
+    /// Score of the best spelling of an exercise in the text (0 = absent).
+    private static func score(_ def: ExerciseDef, text: String, tokens: [String]) -> Double {
+        var best = 0.0
+        for alias in def.aliases + (extraAliases[def.id] ?? []) + [def.name.folded] {
+            let words = alias.split(separator: " ").map(String.init)
+            guard !words.isEmpty else { continue }
+            if (" " + text + " ").contains(" " + alias + " ") {
+                best = max(best, Double(alias.count) * 2)
+                continue
+            }
+            // Fuzzy: every word of the alias present, allowing small typos.
+            let foundWords = words.filter { tokenMatches($0, in: tokens) }
+            if foundWords.count == words.count && alias.count >= 4 {
+                best = max(best, Double(alias.count) * 1.4)
+            } else if words.count >= 3 && foundWords.count >= words.count - 1 && alias.count >= 10 {
+                best = max(best, Double(foundWords.reduce(0) { $0 + $1.count }) * 0.8)
             }
         }
-        return best?.0
+        return best
+    }
+
+    /// Best library match for free text ("DC", "dev couché", "Bench Press (Dumbbell)", "Lat Pulldown", OCR typos…).
+    static func match(_ text: String) -> ExerciseDef? {
+        let folded = text.folded
+        guard folded.count >= 2 else { return nil }
+        let tokens = folded.split(separator: " ").map(String.init)
+        var scored: [(def: ExerciseDef, score: Double)] = []
+        for def in all {
+            let s = score(def, text: folded, tokens: tokens)
+            if s > 0 { scored.append((def, s)) }
+        }
+        guard !scored.isEmpty else { return nil }
+        // Equipment words decide between variants of the same movement.
+        for (i, words) in hintWords.enumerated() where words.contains(where: { tokens.contains($0) }) {
+            scored = scored.map { (def: $0.def, score: $0.score + (hintMatches(i, $0.def) ? 8 : -3)) }
+        }
+        guard let top = scored.max(by: { $0.score < $1.score }), top.score >= 4 else { return nil }
+        return top.def
     }
 }
 

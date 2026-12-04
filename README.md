@@ -5,10 +5,20 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 
 ## Ce que fait l'app
 
+- **Durée de séance au choix (20 min à 2 h 30)** : Jarvis calcule le temps réel de chaque exercice (séries, repos, changements de machine, échauffement) et **ajoute des exercices** si tu as plus de temps ou **en retire** (puis réduit séries et repos) si tu en as moins. Pendant la séance : heure de fin estimée, avance ou retard.
+- **Échauffement automatique** : séries de montée en charge (50 %, 70 %, 85 %) sur le premier gros exercice de chaque muscle.
+- **Coach vocal** : annonce la série suivante, la charge, le tour de ton partenaire et la fin du repos dans tes écouteurs (la musique baisse pendant qu'il parle).
+- **Entraînement entre amis** :
+  - **sur un seul iPhone** : jusqu'à 4 personnes, chacun ses charges, ses records et sa progression, séries en alternance ;
+  - **sur deux iPhone** : connexion directe sans internet (Bluetooth / Wi-Fi), même séance, progression de l'autre en direct.
+  - Classement en fin de séance.
+- **Niveaux, badges et défis** : XP à chaque séance, 8 rangs (Recrue → Iron Legend), 26 badges, 4 défis par semaine.
+- **Cartes à partager** (Instagram, WhatsApp…) : fin de séance, record, niveau.
+- **Nutrition simple** : objectifs protéines / calories / eau selon ton poids et ton objectif, ajout rapide d'aliments, estimation d'un repas par l'IA (texte ou photo).
 - **Séances guidées** : programme A / B / C (pecs-épaules-triceps, dos-biceps, focus épaules & bras) + séance jambes optionnelle, généré selon le matériel de **ta salle**.
 - **Charges calculées automatiquement** : double progression (reps puis charge), conseils « monte / garde / redescends » à chaque exercice, poids de la dernière fois.
 - **Séries à 65 %** (ou tout autre %) du 1RM : Jarvis calcule la charge, le nombre de reps et de séries, arrondit aux disques et montre le chargement de la barre.
-- **Records (PR)** : saisie manuelle ou **depuis une photo** (carnet, tableau, capture) avec lecture sur l'iPhone (gratuite, hors ligne) ou par l'**IA Claude** (écriture manuscrite, photos difficiles). 1RM estimé, table des charges pour 1 à 15 reps, courbe d'évolution.
+- **Records (PR)** : saisie manuelle, **texte collé** ou **photo** (capture d'une autre app comme Strong ou Hevy, tableau ou écran de la salle, carnet). La lecture sur l'iPhone reconstruit les lignes et les colonnes des tableaux, comprend `100 kg × 5`, `3x8 @ 80`, `80kg 3x8`, `5 reps à 100`, `1RM 120`, les noms anglais et les livres ; si elle n'est pas sûre et qu'une clé est enregistrée, l'**IA Claude** prend le relais automatiquement. 1RM estimé, table des charges pour 1 à 15 reps, courbe d'évolution.
 - **Minuteur de repos** sur l'écran verrouillé et dans la Dynamic Island (Live Activity) + notification à la fin du repos.
 - **Apple Watch** : série en cours, bouton « Série faite », repos avec vibration, fréquence cardiaque et calories enregistrées dans Santé.
 - **Widgets** : écran d'accueil (petit / moyen) et écran verrouillé : séances de la semaine, prochaine séance, dernier record.
@@ -52,13 +62,21 @@ Jarvis/            App iPhone
   Model/           Données (SwiftData), bibliothèque d'exercices, calculs de force, programme
   Services/        Moteur de séance, Santé, Watch, Claude, lecture photo
   Design/          Thème (verre, néon, réacteur arc)
-  Views/           Écrans : Accueil, Séance, Records, Progrès, Corps, Coach, Réglages, Programme
+  Views/           Écrans : Accueil, Séance, Amis, Records, Progrès, Corps, Nutrition, Coach, Réglages, Programme, Partage
 JarvisWatch/       App Apple Watch
 JarvisWidgets/     Widgets + Live Activity (Dynamic Island)
 Shared/            Code commun aux 3 cibles
 Config/            Entitlements et Info.plist complémentaires
 tools/gen_project.py  Régénère Jarvis.xcodeproj si besoin
 ```
+
+## Séance à deux iPhone
+
+Les deux téléphones doivent avoir Jarvis, le Bluetooth et le Wi-Fi activés (pas besoin de réseau). La première fois, iOS demande l'autorisation « réseau local » : accepte-la.
+
+1. Ton ami : onglet Séance › **Rejoindre la séance d'un ami**.
+2. Toi : choisis la séance › **Amis · 2 iPhone** › touche son iPhone.
+3. Il accepte : la séance démarre sur les deux téléphones.
 
 ## Si la compilation affiche des erreurs
 

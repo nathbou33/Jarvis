@@ -136,11 +136,37 @@ enum Brain {
     }
 
     static func advice(for p: PlannedExercise, sessions: [WorkoutSession], records: [PersonalRecord]) -> Advice {
+        advice(for: p, history: history(p.exerciseID, sessions: sessions),
+               oneRM: currentOneRM(p.exerciseID, sessions: sessions, records: records))
+    }
+
+    /// Advice for a friend training on this phone (their own history and maxes).
+    static func advice(for p: PlannedExercise, friend: Friend, sessions: [WorkoutSession]) -> Advice {
+        advice(for: p, history: friendHistory(friend.id, p.exerciseID, sessions: sessions),
+               oneRM: friendOneRM(friend, p.exerciseID, sessions: sessions))
+    }
+
+    static func friendHistory(_ friendID: UUID, _ exerciseID: String, sessions: [WorkoutSession]) -> [(date: Date, sets: [LoggedSet])] {
+        var out: [(date: Date, sets: [LoggedSet])] = []
+        for s in sessions.sorted(by: { $0.date > $1.date }) {
+            guard let log = s.crew.first(where: { $0.friendID == friendID }),
+                  let e = log.entries.first(where: { $0.exerciseID == exerciseID }), !e.sets.isEmpty else { continue }
+            out.append((date: s.date, sets: e.sets))
+        }
+        return out
+    }
+
+    static func friendOneRM(_ friend: Friend, _ exerciseID: String, sessions: [WorkoutSession]) -> Double? {
+        var values = friend.records.filter { $0.exerciseID == exerciseID }.map(\.oneRM)
+        for h in friendHistory(friend.id, exerciseID, sessions: sessions) { values.append(h.sets.map(\.oneRM).max() ?? 0) }
+        return values.filter { $0 > 0 }.max()
+    }
+
+    static func advice(for p: PlannedExercise, history h: [(date: Date, sets: [LoggedSet])], oneRM: Double?) -> Advice {
         let inc = p.def?.increment ?? 2.5
-        let h = history(p.exerciseID, sessions: sessions)
         let last = h.first?.sets ?? []
 
-        if let pct = p.percent, let orm = currentOneRM(p.exerciseID, sessions: sessions, records: records) {
+        if let pct = p.percent, let orm = oneRM {
             let w = Strength.round(orm * pct, to: inc)
             let r = Strength.prescribedReps(atPercent: pct)
             return Advice(kind: .percent, weight: w, reps: Array(repeating: r, count: p.sets),
@@ -148,7 +174,7 @@ enum Brain {
         }
 
         guard !last.isEmpty else {
-            if let orm = currentOneRM(p.exerciseID, sessions: sessions, records: records) {
+            if let orm = oneRM {
                 let w = Strength.round(Strength.repMax(oneRM: orm, reps: p.repMax + 2), to: inc)
                 return Advice(kind: .first, weight: w, reps: Array(repeating: p.repMax, count: p.sets),
                               text: "Calculé depuis ton record : commence à \(Fmt.kg(w)) pour \(p.repMax) reps.", last: [])

@@ -17,6 +17,10 @@ struct PhotoImportView: View {
     @State private var showCamera = false
     @State private var pickingFor: UUID?
     @State private var rawLines: [String] = []
+    @State private var showPaste = false
+    @State private var showRaw = false
+    @State private var pasted = ""
+    @Query private var profiles: [Profile]
 
     @State private var hasKey = Keychain.apiKey != nil
     private var savable: [RecordDraft] { drafts.filter { $0.include && $0.exerciseID != nil && $0.reps > 0 } }
@@ -43,12 +47,20 @@ struct PhotoImportView: View {
                         aiButton
                     }
                     if !drafts.isEmpty { draftList }
-                    if image != nil && drafts.isEmpty && !busy && !rawLines.isEmpty {
-                        Card(tint: JarvisPalette.gold) {
-                            HUDLabel("Texte lu, sans record reconnu", color: JarvisPalette.gold)
-                            Text(rawLines.prefix(12).joined(separator: "\n")).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    if !busy && !rawLines.isEmpty {
+                        DisclosureGroup(isExpanded: Binding(get: { showRaw || drafts.isEmpty }, set: { showRaw = $0 })) {
+                            Text(rawLines.prefix(40).joined(separator: "\n"))
+                                .font(.caption.monospaced()).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .textSelection(.enabled)
+                        } label: {
+                            HUDLabel(drafts.isEmpty ? "Texte lu, sans record reconnu" : "Texte lu (\(rawLines.count) lignes)", color: JarvisPalette.gold)
                         }
+                        .tint(JarvisPalette.gold)
+                        .padding(14)
+                        .glass(cornerRadius: 16, tint: JarvisPalette.gold)
                     }
+                    tips
                 }
                 .padding(20)
             }
@@ -62,6 +74,7 @@ struct PhotoImportView: View {
                 }
             }
             .onChange(of: pickerItem) { Task { await loadPicked() } }
+            .sheet(isPresented: $showPaste) { pasteSheet }
             .fullScreenCover(isPresented: $showCamera) {
                 CameraPicker { img in Task { await analyze(img) } }.ignoresSafeArea()
             }
@@ -109,8 +122,59 @@ struct PhotoImportView: View {
                 Label("Photos", systemImage: "photo.on.rectangle").frame(maxWidth: .infinity)
             }
             .buttonStyle(.neon(JarvisPalette.cyan, filled: false))
+            Button { showPaste = true } label: { Label("Texte", systemImage: "doc.on.clipboard").frame(maxWidth: .infinity) }
+                .buttonStyle(.neon(JarvisPalette.green, filled: false))
         }
         .disabled(busy)
+    }
+
+    private var tips: some View {
+        Card {
+            HUDLabel("Pour une lecture parfaite")
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Capture d'une autre app (Strong, Hevy, Notes…) : prends la capture d'écran directement, sans la recadrer.", systemImage: "iphone")
+                Label("Tableau ou écran de la salle : bien en face, sans reflet, toute la grille dans la photo.", systemImage: "rectangle.on.rectangle")
+                Label("Depuis une app, tu peux aussi copier le texte de la séance et le coller avec « Texte ».", systemImage: "doc.on.clipboard")
+                Label("Formats compris : 100 kg × 5, 3x8 @ 80 kg, 80kg 3x8, 5 reps à 100, 1RM 120, lb converties en kg.", systemImage: "text.magnifyingglass")
+            }
+            .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var pasteSheet: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Colle le texte d'une séance ou de tes records (une ligne par série ou par exercice).")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                TextEditor(text: $pasted)
+                    .font(.body.monospaced())
+                    .scrollContentBackground(.hidden)
+                    .padding(10)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.white.opacity(0.06)))
+                Button("Coller depuis le presse-papiers") { pasted = UIPasteboard.general.string ?? pasted }
+                    .buttonStyle(.neon(JarvisPalette.cyan, filled: false))
+            }
+            .padding(20)
+            .background(JarvisBackground())
+            .navigationTitle("Coller du texte")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annuler") { showPaste = false } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Lire") {
+                        let lines = pasted.components(separatedBy: .newlines)
+                        rawLines = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+                        drafts = PRPhotoReader.parse(lines)
+                        source = .manual
+                        image = nil
+                        error = drafts.isEmpty ? "Aucun record reconnu dans ce texte." : nil
+                        if !drafts.isEmpty { Haptic.success() }
+                        showPaste = false
+                    }
+                    .disabled(pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+        }
     }
 
     private var aiButton: some View {
@@ -138,7 +202,7 @@ struct PhotoImportView: View {
     private var draftList: some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionTitle(title: "\(drafts.count) record\(drafts.count > 1 ? "s" : "") trouvé\(drafts.count > 1 ? "s" : "")",
-                         trailing: source == .ai ? "Lu par l'IA" : "Lu sur l'iPhone")
+                         trailing: source == .ai ? "Lu par l'IA" : source == .manual ? "Texte collé" : "Lu sur l'iPhone")
             Text("Vérifie et corrige avant d'enregistrer.").font(.caption).foregroundStyle(.secondary)
             ForEach($drafts) { $d in
                 DraftRow(draft: $d) { pickingFor = d.id }
@@ -166,17 +230,26 @@ struct PhotoImportView: View {
         status = "Lecture du texte…"
         defer { busy = false }
         do {
-            let lines = try await PRPhotoReader.recognizeLines(img)
-            rawLines = lines
-            drafts = PRPhotoReader.parse(lines)
+            let tokens = try await PRPhotoReader.recognize(img)
+            rawLines = PRPhotoReader.rows(tokens).map(PRPhotoReader.text(of:))
+            drafts = PRPhotoReader.parse(tokens: tokens, userName: profiles.first?.name)
             source = .photo
-            if drafts.isEmpty {
-                error = hasKey ? "Rien de sûr sur la photo : lance l'analyse IA." : "Aucun record reconnu. Essaie une photo plus nette, ou saisis-les à la main."
-            } else {
-                Haptic.success()
-            }
         } catch {
-            self.error = "Lecture impossible : \(error.localizedDescription)"
+            rawLines = []
+            drafts = []
+        }
+        let unsure = drafts.isEmpty || drafts.contains { $0.exerciseID == nil }
+        if unsure && hasKey {
+            // The iPhone could not read everything: Claude reads the photo, helped by the text already recognised.
+            await analyzeWithAI()
+            return
+        }
+        if drafts.isEmpty {
+            error = rawLines.isEmpty
+                ? "Aucun texte trouvé sur la photo. Essaie une photo plus nette et bien en face."
+                : "Texte lu mais aucun record reconnu. Ajoute ta clé Claude dans Réglages pour l'analyse IA, ou utilise « Texte »."
+        } else {
+            Haptic.success()
         }
     }
 
@@ -187,19 +260,24 @@ struct PhotoImportView: View {
         status = "Jarvis analyse la photo…"
         defer { busy = false }
         do {
-            let found = try await ClaudeClient().extractRecords(jpeg: jpeg)
+            let found = try await ClaudeClient().extractRecords(jpeg: jpeg, ocrText: rawLines.prefix(120).joined(separator: "\n"))
             let f = DateFormatter()
             f.dateFormat = "yyyy-MM-dd"
             f.locale = Locale(identifier: "en_US_POSIX")
+            let previous = drafts
             drafts = found.filter { $0.reps > 0 }.map { r in
                 RecordDraft(exerciseID: r.exercise_id == "unknown" ? nil : r.exercise_id,
                             rawText: r.exercise_text, weight: max(0, r.weight_kg), reps: r.reps,
                             date: f.date(from: r.date) ?? Date())
             }
             source = .ai
+            if drafts.isEmpty && !previous.isEmpty {
+                drafts = previous
+                source = .photo
+            }
             if drafts.isEmpty { error = "Aucun record trouvé sur cette photo." } else { Haptic.success() }
         } catch {
-            self.error = error.localizedDescription
+            self.error = "Analyse IA impossible (\(error.localizedDescription)). " + (drafts.isEmpty ? "" : "Voici ce que l'iPhone a lu.")
         }
     }
 

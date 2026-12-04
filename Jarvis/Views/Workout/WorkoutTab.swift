@@ -24,23 +24,22 @@ struct WorkoutTab: View {
 // MARK: - Choose a workout
 
 struct WorkoutPicker: View {
-    @Environment(WorkoutEngine.self) private var engine
-    @Query private var profiles: [Profile]
     @Query(sort: \WorkoutTemplate.order) private var templates: [WorkoutTemplate]
     @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
-    @Query private var records: [PersonalRecord]
+    @State private var preparing: WorkoutTemplate?
+    @State private var joining = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Quelle séance ?").hud(30, .heavy).foregroundStyle(.white)
-                Text("Les charges sont calculées d'après tes dernières séances et tes records.")
+                Text("Tu choisis la durée à l'étape suivante : Jarvis ajuste les exercices, les séries et les repos pour tenir pile dans le temps.")
                     .font(.subheadline).foregroundStyle(.secondary)
                 let next = Brain.nextTemplate(templates, sessions: sessions)
                 ForEach(templates) { t in
                     let last = sessions.first { $0.templateID == t.id }
                     Button {
-                        engine.start(t, sessions: sessions, records: records, profile: profiles.first)
+                        preparing = t
                     } label: {
                         HStack(spacing: 14) {
                             Image(systemName: t.symbol)
@@ -56,28 +55,33 @@ struct WorkoutPicker: View {
                                     if t.isOptional { tag("Optionnelle", JarvisPalette.gold) }
                                 }
                                 Text(t.subtitle).font(.caption).foregroundStyle(.secondary)
-                                Text("\(t.exercises.count) exercices · ≈ \(t.estimatedMinutes) min" + (last.map { " · faite \($0.date.formatted(.relative(presentation: .named).locale(Locale(identifier: "fr_FR"))))" } ?? ""))
+                                Text("\(t.exercises.count) exercices" + (last.map { " · faite \($0.date.formatted(.relative(presentation: .named).locale(Locale(identifier: "fr_FR"))))" } ?? ""))
                                     .font(.caption2).foregroundStyle(JarvisPalette.cyan.opacity(0.8))
                             }
                             Spacer()
-                            Image(systemName: "play.fill").foregroundStyle(JarvisPalette.cyan)
+                            Image(systemName: "chevron.right").foregroundStyle(JarvisPalette.cyan)
                         }
                         .padding(16)
                         .glass(cornerRadius: 20, tint: t.id == next?.id ? JarvisPalette.cyan : .white.opacity(0.25))
                     }
                     .buttonStyle(.plain)
                 }
+                Button { joining = true } label: {
+                    Label("Rejoindre la séance d'un ami", systemImage: "iphone.radiowaves.left.and.right").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.neon(JarvisPalette.green, filled: false))
+                .padding(.top, 6)
                 NavigationLink {
                     ProgramView()
                 } label: {
-                    Label("Modifier le programme", systemImage: "slider.horizontal.3")
-                        .frame(maxWidth: .infinity)
+                    Label("Modifier le programme", systemImage: "slider.horizontal.3").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.neon(JarvisPalette.cyan, filled: false))
-                .padding(.top, 6)
             }
             .padding(20)
         }
+        .sheet(item: $preparing) { t in PrepareWorkoutView(template: t) }
+        .sheet(isPresented: $joining) { CrewJoinView() }
     }
 
     private func tag(_ s: String, _ c: Color) -> some View {
@@ -96,8 +100,11 @@ struct ActiveWorkoutView: View {
     @Query private var gyms: [Gym]
     @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
     @Query private var records: [PersonalRecord]
+    @Query private var friends: [Friend]
+    @AppStorage(Prefs.voiceKey) private var voice = true
     @State private var confirmQuit = false
     @State private var percentFor: Int?
+    @State private var showAdd = false
 
     private var equipment: Set<Equipment> {
         let id = profiles.first?.activeGymID
@@ -109,17 +116,20 @@ struct ActiveWorkoutView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header(w)
+                    CrewLivePanel()
                     ForEach(Array(w.exercises.enumerated()), id: \.element.id) { i, e in
-                        ExerciseCard(index: i, exercise: e, equipment: equipment,
+                        ExerciseCard(index: i, exercise: e, crew: w.crew, equipment: equipment,
                                      onPercent: { percentFor = i },
-                                     onSwap: { def in engine.swap(ex: i, to: def, sessions: sessions, records: records) })
+                                     onSwap: { def in engine.swap(ex: i, to: def, sessions: sessions, records: records, friends: friends) })
                     }
+                    Button { showAdd = true } label: { Label("Ajouter un exercice", systemImage: "plus").frame(maxWidth: .infinity) }
+                        .buttonStyle(.neon(JarvisPalette.cyan, filled: false))
                     Button("Terminer et enregistrer") {
-                        engine.finish(context: context, sessions: sessions, records: records, profile: profiles.first)
+                        engine.finish(context: context, sessions: sessions, records: records, friends: friends, profile: profiles.first)
                     }
                     .buttonStyle(.neon(JarvisPalette.green))
                     Button(confirmQuit ? "Confirmer : tout effacer" : "Abandonner la séance") {
-                        if confirmQuit { engine.cancel() } else { confirmQuit = true }
+                        if confirmQuit { engine.cancel(); CrewLink.shared.stop() } else { confirmQuit = true }
                     }
                     .buttonStyle(.neon(JarvisPalette.red, filled: confirmQuit))
                     if let m = engine.message {
@@ -132,6 +142,10 @@ struct ActiveWorkoutView: View {
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) { RestBar() }
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { voice.toggle() } label: { Image(systemName: voice ? "speaker.wave.2.fill" : "speaker.slash.fill") }
+                        .accessibilityLabel(voice ? "Couper le coach vocal" : "Activer le coach vocal")
+                }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
                     Button("OK") { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
@@ -139,9 +153,14 @@ struct ActiveWorkoutView: View {
             }
             .sheet(item: Binding(get: { percentFor.map { PercentTarget(ex: $0) } }, set: { percentFor = $0?.ex })) { t in
                 if let e = engine.active?.exercises[safe: t.ex] {
-                    PercentSheet(exerciseID: e.exerciseID, setCount: max(1, e.sets.filter { !$0.done }.count)) { pct, orm, count in
+                    PercentSheet(exerciseID: e.exerciseID, setCount: max(1, e.sets.filter { !$0.done && !$0.isWarmup }.count)) { pct, orm, count in
                         engine.applyPercent(pct, oneRM: orm, sets: count, ex: t.ex)
                     }
+                }
+            }
+            .sheet(isPresented: $showAdd) {
+                ExercisePicker(equipment: equipment, title: "Ajouter") { def in
+                    engine.append(def, sessions: sessions, records: records, friends: friends)
                 }
             }
         }
@@ -151,7 +170,8 @@ struct ActiveWorkoutView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    HUDLabel("Séance en cours", color: JarvisPalette.green)
+                    HUDLabel(w.isGroup ? "Séance à \(w.crew.count)" : (w.remotePartners.isEmpty ? "Séance en cours" : "Séance avec \(w.remotePartners.joined(separator: ", "))"),
+                             color: JarvisPalette.green)
                     Text(w.name).hud(26, .heavy).foregroundStyle(.white)
                 }
                 Spacer()
@@ -164,6 +184,20 @@ struct ActiveWorkoutView: View {
                 Text("\(w.doneSets)/\(w.allSets) séries").mono(13).foregroundStyle(.secondary)
                 if let hr = engine.heartRate {
                     Label("\(Int(hr))", systemImage: "heart.fill").mono(13, .bold).foregroundStyle(JarvisPalette.red)
+                }
+            }
+            TimelineView(.periodic(from: .now, by: 15)) { ctx in
+                let end = ctx.date.addingTimeInterval(SessionPlanner.remainingSeconds(w))
+                HStack(spacing: 6) {
+                    Image(systemName: "flag.checkered").foregroundStyle(JarvisPalette.cyan)
+                    Text("Fin estimée \(end.formatted(date: .omitted, time: .shortened))").font(.caption.weight(.semibold)).foregroundStyle(.white)
+                    if let t = w.targetMinutes {
+                        let goal = w.start.addingTimeInterval(Double(t) * 60)
+                        let diff = Int((end.timeIntervalSince(goal) / 60).rounded())
+                        Text(diff > 2 ? "· \(diff) min de retard" : diff < -2 ? "· \(-diff) min d'avance" : "· dans les temps")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(diff > 2 ? JarvisPalette.red : JarvisPalette.green)
+                    }
                 }
             }
         }
@@ -231,10 +265,23 @@ struct RestBar: View {
 struct SummarySheet: View {
     let summary: WorkoutSummary
     @Environment(\.dismiss) private var dismiss
+    @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
+    @Query private var records: [PersonalRecord]
+    @Query private var profiles: [Profile]
+    @Query private var nutrition: [NutritionDay]
+    @Query(sort: \BodyEntry.date, order: .reverse) private var bodyEntries: [BodyEntry]
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 22) {
+        let total = Gamification.totalXP(sessions: sessions, records: records, profile: profiles.first)
+        let level = Gamification.level(xp: total)
+        let before = Gamification.level(xp: max(0, total - summary.xp))
+        let goal = NutritionPlan.targets(bodyWeight: bodyEntries.first { $0.weight != nil }?.weight, goal: profiles.first?.goal ?? .muscle).protein
+        let now = Gamification.badges(sessions: sessions, records: records, nutrition: nutrition, profile: profiles.first, proteinGoal: goal)
+        let older = Gamification.badges(sessions: Array(sessions.dropFirst()), records: records.filter { $0.date < summary.date },
+                                        nutrition: nutrition, profile: profiles.first, proteinGoal: goal)
+        let newBadges = now.filter { b in b.earned && !(older.first { $0.id == b.id }?.earned ?? false) }
+        return ScrollView {
+            VStack(spacing: 20) {
                 Image(systemName: summary.prs.isEmpty ? "checkmark.seal.fill" : "trophy.fill")
                     .font(.system(size: 60))
                     .foregroundStyle(summary.prs.isEmpty ? JarvisPalette.green : JarvisPalette.gold)
@@ -243,9 +290,46 @@ struct SummarySheet: View {
                 Text("Séance enregistrée").hud(26, .heavy).foregroundStyle(.white)
                 Text(summary.name).foregroundStyle(.secondary)
                 HStack(spacing: 12) {
-                    StatTile(value: Fmt.clock(summary.duration), label: "Durée")
+                    StatTile(value: Fmt.clock(summary.duration), label: summary.targetMinutes.map { "Durée (objectif \($0) min)" } ?? "Durée")
                     StatTile(value: "\(summary.sets)", label: "Séries", color: JarvisPalette.green)
                     StatTile(value: "\(Int(summary.volume)) kg", label: "Soulevés", color: JarvisPalette.gold)
+                }
+                Card(tint: level.color) {
+                    HStack {
+                        HUDLabel("Niveau \(level.level) · \(level.rank)", color: level.color)
+                        Spacer()
+                        Text("+\(summary.xp) XP").mono(18, .heavy).foregroundStyle(JarvisPalette.cyan).glow()
+                    }
+                    ProgressView(value: level.progress).tint(level.color)
+                    if level.level > before.level {
+                        Label("Niveau supérieur !", systemImage: "arrow.up.circle.fill").font(.headline).foregroundStyle(level.color)
+                    } else {
+                        Text("\(level.next - level.xp) XP avant le niveau \(level.level + 1)").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if !newBadges.isEmpty {
+                    Card(tint: JarvisPalette.gold) {
+                        HUDLabel("Badge\(newBadges.count > 1 ? "s" : "") débloqué\(newBadges.count > 1 ? "s" : "")", color: JarvisPalette.gold)
+                        ForEach(newBadges) { b in
+                            Label { Text(b.title).foregroundStyle(.white) } icon: { Image(systemName: b.symbol).foregroundStyle(b.color) }
+                        }
+                    }
+                }
+                if summary.scores.count > 1 {
+                    Card(tint: JarvisPalette.green) {
+                        HUDLabel("Classement", color: JarvisPalette.green)
+                        ForEach(Array(summary.scores.enumerated()), id: \.element.id) { i, s in
+                            HStack {
+                                Text(i == 0 ? "🥇" : i == 1 ? "🥈" : "🥉").opacity(i < 3 ? 1 : 0)
+                                Text(s.name).font(.headline).foregroundStyle(s.isMe ? JarvisPalette.cyan : .white)
+                                Spacer()
+                                VStack(alignment: .trailing, spacing: 0) {
+                                    Text("\(Int(s.volume)) kg").mono(15, .bold).foregroundStyle(.white)
+                                    Text("\(s.sets) séries\(s.prs > 0 ? " · \(s.prs) PR" : "")").font(.caption2).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
                 }
                 if summary.prs.isEmpty {
                     Text("Pas de record aujourd'hui : la régularité fait le travail.")
@@ -255,14 +339,19 @@ struct SummarySheet: View {
                         HUDLabel("Nouveaux records", color: JarvisPalette.gold)
                         ForEach(summary.prs) { p in
                             HStack {
-                                Text(p.name).foregroundStyle(.white)
+                                Text(summary.scores.count > 1 ? "\(p.who) · \(p.name)" : p.name).foregroundStyle(.white)
                                 Spacer()
                                 Text("\(Fmt.kg(p.weight)) × \(p.reps)").mono(15, .bold).foregroundStyle(JarvisPalette.gold)
                             }
                         }
                     }
                 }
-                Button("Fermer") { dismiss() }.buttonStyle(.neon)
+                ShareCardButton("Partager ma séance") { SessionShareCard(summary: summary, level: level) }
+                Button("Fermer") {
+                    CrewLink.shared.stop()
+                    dismiss()
+                }
+                .buttonStyle(.neon)
             }
             .padding(24)
         }

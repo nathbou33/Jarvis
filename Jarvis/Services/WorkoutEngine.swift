@@ -15,6 +15,27 @@ struct ActiveSet: Codable, Identifiable, Hashable {
     var targetReps: Int
     var done = false
     var percent: Double?
+    var isWarmup = false
+}
+
+/// Someone lifting in this workout. The user is always the first member.
+struct CrewMember: Codable, Identifiable, Hashable {
+    var id: UUID
+    var name: String
+    var colorIndex: Int
+    var isMe: Bool
+
+    static func me(_ name: String) -> CrewMember { CrewMember(id: UUID(), name: name.isEmpty ? "Moi" : name, colorIndex: 0, isMe: true) }
+}
+
+/// One person's sets on one exercise.
+struct Lane: Codable, Identifiable, Hashable {
+    var id = UUID()
+    var memberID: UUID
+    var adviceText: String
+    var adviceKind: String
+    var lastText: String
+    var sets: [ActiveSet]
 }
 
 struct ActiveExercise: Codable, Identifiable, Hashable {
@@ -26,13 +47,17 @@ struct ActiveExercise: Codable, Identifiable, Hashable {
     var rest: Int
     var isBarbell: Bool
     var increment: Double
-    var adviceText: String
-    var adviceKind: String
-    var lastText: String
     var percent: Double?
-    var sets: [ActiveSet]
+    var lanes: [Lane]
 
-    var doneCount: Int { sets.filter(\.done).count }
+    /// The user's own lane.
+    var sets: [ActiveSet] { lanes.first?.sets ?? [] }
+    var adviceText: String { lanes.first?.adviceText ?? "" }
+    var adviceKind: String { lanes.first?.adviceKind ?? "" }
+    var lastText: String { lanes.first?.lastText ?? "" }
+    var allDone: Bool { lanes.allSatisfy { $0.sets.allSatisfy(\.done) } }
+    var doneCount: Int { lanes.reduce(0) { $0 + $1.sets.filter(\.done).count } }
+    var setCount: Int { lanes.reduce(0) { $0 + $1.sets.count } }
     var cue: String { ExerciseLibrary.def(exerciseID)?.cue ?? "" }
 }
 
@@ -43,31 +68,60 @@ struct ActiveWorkout: Codable {
     var isOptional: Bool
     var start: Date
     var exercises: [ActiveExercise]
+    var crew: [CrewMember]
+    var targetMinutes: Int?
+    /// Friends training on their own iPhone (two-phone mode).
+    var remotePartners: [String] = []
     var restStart: Date?
     var restEnd: Date?
     var restLabel: String = ""
 
-    var allSets: Int { exercises.reduce(0) { $0 + $1.sets.count } }
+    var allSets: Int { exercises.reduce(0) { $0 + $1.setCount } }
     var doneSets: Int { exercises.reduce(0) { $0 + $1.doneCount } }
     var isResting: Bool { (restEnd ?? .distantPast) > Date() }
+    var isGroup: Bool { crew.count > 1 }
 
-    /// First set not done yet.
-    var next: (ex: Int, set: Int)? {
+    /// Next set to do: first unfinished exercise, the person who has done the fewest sets on it.
+    var next: (ex: Int, lane: Int, set: Int)? {
+        for (i, e) in exercises.enumerated() {
+            let open = e.lanes.indices.filter { e.lanes[$0].sets.contains { !$0.done } }
+            guard let l = open.min(by: { e.lanes[$0].sets.filter(\.done).count < e.lanes[$1].sets.filter(\.done).count }),
+                  let j = e.lanes[l].sets.firstIndex(where: { !$0.done }) else { continue }
+            return (i, l, j)
+        }
+        return nil
+    }
+
+    /// The user's next set (Apple Watch).
+    var myNext: (ex: Int, set: Int)? {
         for (i, e) in exercises.enumerated() {
             if let j = e.sets.firstIndex(where: { !$0.done }) { return (i, j) }
         }
         return nil
     }
+
+    func member(_ lane: Lane) -> CrewMember? { crew.first { $0.id == lane.memberID } }
+
+    var myVolume: Double {
+        exercises.reduce(0) { t, e in
+            t + e.sets.filter { $0.done && !$0.isWarmup }.reduce(0) { $0 + ($1.weight ?? 0) * Double($1.reps ?? 0) }
+        }
+    }
 }
 
 struct WorkoutSummary: Identifiable {
-    struct PR: Identifiable { let id = UUID(); let name: String; let weight: Double; let reps: Int; let oneRM: Double }
+    struct PR: Identifiable { let id = UUID(); let who: String; let name: String; let weight: Double; let reps: Int; let oneRM: Double }
+    struct Score: Identifiable { let id = UUID(); let name: String; let volume: Double; let sets: Int; let prs: Int; let isMe: Bool; let colorIndex: Int }
     let id = UUID()
     let name: String
+    let date: Date
     let duration: TimeInterval
+    let targetMinutes: Int?
     let sets: Int
     let volume: Double
     let prs: [PR]
+    let scores: [Score]
+    let xp: Int
 }
 
 // MARK: - Engine
@@ -81,7 +135,7 @@ final class WorkoutEngine {
     var message: String?
 
     @ObservationIgnored private var activity: Activity<WorkoutActivityAttributes>?
-    @ObservationIgnored private let storeKey = "jarvis.activeWorkout"
+    @ObservationIgnored private let storeKey = "jarvis.activeWorkout.v2"
 
     init() {
         if let data = UserDefaults.standard.data(forKey: storeKey),
@@ -96,66 +150,144 @@ final class WorkoutEngine {
 
     // MARK: Start / finish
 
-    func start(_ t: WorkoutTemplate, sessions: [WorkoutSession], records: [PersonalRecord], profile: Profile?) {
-        let exercises = t.exercises.map { p -> ActiveExercise in
-            let a = Brain.advice(for: p, sessions: sessions, records: records)
-            let last = a.last.map { "\(Fmt.kg($0.weight, unit: false))×\($0.reps)" }.joined(separator: " · ")
-            let sets = (0..<p.sets).map { i in
-                ActiveSet(weight: a.weight, reps: i < a.reps.count ? a.reps[i] : p.repMin, targetReps: i < a.reps.count ? a.reps[i] : p.repMin, percent: p.percent)
+    /// Starts a workout from a plan already fitted to the chosen duration.
+    func start(name: String, templateID: UUID?, isOptional: Bool, plan: [PlannedExercise], targetMinutes: Int?,
+               friends: [Friend], sessions: [WorkoutSession], records: [PersonalRecord], profile: Profile?,
+               remotePartners: [String] = []) {
+        let me = CrewMember.me(profile?.name ?? "")
+        let crew = [me] + friends.enumerated().map { i, f in CrewMember(id: f.id, name: f.name, colorIndex: f.colorIndex == 0 ? i + 1 : f.colorIndex, isMe: false) }
+        let warm = Prefs.warmups
+        let exercises = plan.enumerated().map { index, p -> ActiveExercise in
+            let warmCount = warm ? SessionPlanner.warmupCount(at: index, in: plan) : 0
+            var lanes = [lane(for: p, member: me, advice: Brain.advice(for: p, sessions: sessions, records: records), warmups: warmCount)]
+            for f in friends {
+                lanes.append(lane(for: p, member: crew.first { $0.id == f.id } ?? me,
+                                  advice: Brain.advice(for: p, friend: f, sessions: sessions), warmups: warmCount))
             }
             return ActiveExercise(exerciseID: p.exerciseID, name: p.name, repMin: p.repMin, repMax: p.repMax, rest: p.rest,
-                                  isBarbell: p.def?.isBarbell ?? false, increment: p.def?.increment ?? 2.5,
-                                  adviceText: a.text, adviceKind: "\(a.kind)", lastText: last, percent: p.percent, sets: sets)
+                                  isBarbell: p.def?.isBarbell ?? false, increment: p.def?.increment ?? 2.5, percent: p.percent, lanes: lanes)
         }
-        commit(ActiveWorkout(templateID: t.id, name: t.name, isOptional: t.isOptional, start: .now, exercises: exercises))
+        commit(ActiveWorkout(templateID: templateID, name: name, isOptional: isOptional, start: .now, exercises: exercises,
+                             crew: crew, targetMinutes: targetMinutes, remotePartners: remotePartners))
         summary = nil
+        message = nil
         requestNotifications()
         startActivity()
         if profile?.healthEnabled == true { HealthService.shared.startWatchApp() }
         sync()
+        if let first = active?.next, let w = active {
+            VoiceCoach.shared.say("C'est parti. \(w.name). On commence par \(describe(first, in: w)).")
+        }
+    }
+
+    private func lane(for p: PlannedExercise, member: CrewMember, advice a: Brain.Advice, warmups: Int) -> Lane {
+        let last = a.last.map { "\(Fmt.kg($0.weight, unit: false))×\($0.reps)" }.joined(separator: " · ")
+        var sets: [ActiveSet] = []
+        if let w = a.weight, w > 0 {
+            sets += warmupSets(work: w, count: warmups, increment: p.def?.increment ?? 2.5, isBarbell: p.def?.isBarbell ?? false)
+        }
+        sets += (0..<p.sets).map { i in
+            let r = i < a.reps.count ? a.reps[i] : p.repMin
+            return ActiveSet(weight: a.weight, reps: r, targetReps: r, percent: p.percent)
+        }
+        return Lane(memberID: member.id, adviceText: a.text, adviceKind: "\(a.kind)", lastText: last, sets: sets)
+    }
+
+    /// Ramp-up sets: ~50 % × 8, ~70 % × 4, ~85 % × 2 of the work weight (the last ones when fewer).
+    private func warmupSets(work: Double, count: Int, increment: Double, isBarbell: Bool) -> [ActiveSet] {
+        guard count > 0, work >= 20 else { return [] }
+        let ramp: [(Double, Int)] = [(0.5, 8), (0.7, 4), (0.85, 2)]
+        return ramp.suffix(count).compactMap { pct, reps in
+            var w = Strength.round(work * pct, to: max(increment, 2.5))
+            if isBarbell { w = max(20, w) }
+            guard w < work else { return nil }
+            return ActiveSet(weight: w, reps: reps, targetReps: reps, isWarmup: true)
+        }
     }
 
     func cancel() {
         commit(nil)
         clearRestNotification()
+        VoiceCoach.shared.cancelTimers()
         endActivity()
         sync()
     }
 
-    /// Saves the workout, detects new records, writes to Health and refreshes the widget.
+    /// Saves the workout (and friends' sets), detects new records, writes to Health and refreshes the widget.
     @discardableResult
-    func finish(context: ModelContext, sessions: [WorkoutSession], records: [PersonalRecord], profile: Profile?) -> WorkoutSummary? {
+    func finish(context: ModelContext, sessions: [WorkoutSession], records: [PersonalRecord], friends: [Friend], profile: Profile?) -> WorkoutSummary? {
         guard let w = active else { return nil }
-        let entries: [LoggedExercise] = w.exercises.compactMap { e in
-            let sets = e.sets.filter(\.done).map { LoggedSet(weight: $0.weight ?? 0, reps: $0.reps ?? 0, percent: $0.percent) }.filter { $0.reps > 0 }
-            return sets.isEmpty ? nil : LoggedExercise(exerciseID: e.exerciseID, name: e.name, sets: sets)
+        func logged(_ memberID: UUID) -> [LoggedExercise] {
+            w.exercises.compactMap { e in
+                guard let lane = e.lanes.first(where: { $0.memberID == memberID }) else { return nil }
+                let sets = lane.sets.filter { $0.done && !$0.isWarmup }
+                    .map { LoggedSet(weight: $0.weight ?? 0, reps: $0.reps ?? 0, percent: $0.percent) }.filter { $0.reps > 0 }
+                return sets.isEmpty ? nil : LoggedExercise(exerciseID: e.exerciseID, name: e.name, sets: sets)
+            }
         }
+        guard let me = w.crew.first else { return nil }
+        let entries = logged(me.id)
         guard !entries.isEmpty else {
-            message = "Coche au moins une série avant de terminer."
+            message = "Coche au moins une de tes séries avant de terminer."
             return nil
         }
         var prs: [WorkoutSummary.PR] = []
         for e in entries {
             let before = Brain.bestOneRM(e.exerciseID, sessions: sessions, records: records)
             guard let best = e.sets.max(by: { $0.oneRM < $1.oneRM }), before > 0, best.oneRM > before + 0.01 else { continue }
-            prs.append(.init(name: e.name, weight: best.weight, reps: best.reps, oneRM: best.oneRM))
+            prs.append(.init(who: me.name, name: e.name, weight: best.weight, reps: best.reps, oneRM: best.oneRM))
             context.insert(PersonalRecord(exerciseID: e.exerciseID, exerciseName: e.name, weight: best.weight, reps: best.reps, date: .now, source: .workout))
         }
+        var scores: [WorkoutSummary.Score] = []
+        var crewLogs: [CrewLog] = []
+        let myVolume = entries.reduce(0) { $0 + $1.volume }
+        scores.append(.init(name: me.name, volume: myVolume, sets: entries.reduce(0) { $0 + $1.sets.count }, prs: prs.count, isMe: true, colorIndex: 0))
+        for m in w.crew.dropFirst() {
+            let log = CrewLog(friendID: m.id, name: m.name, entries: logged(m.id))
+            guard !log.entries.isEmpty else { continue }
+            crewLogs.append(log)
+            var friendPRs = 0
+            if let friend = friends.first(where: { $0.id == m.id }) {
+                for e in log.entries {
+                    let before = Brain.friendOneRM(friend, e.exerciseID, sessions: sessions) ?? 0
+                    guard let best = e.sets.max(by: { $0.oneRM < $1.oneRM }), before > 0, best.oneRM > before + 0.01 else { continue }
+                    friendPRs += 1
+                    prs.append(.init(who: m.name, name: e.name, weight: best.weight, reps: best.reps, oneRM: best.oneRM))
+                }
+            }
+            scores.append(.init(name: m.name, volume: log.volume, sets: log.setCount, prs: friendPRs, isMe: false, colorIndex: m.colorIndex))
+        }
+        for s in CrewLink.shared.statuses.values where w.remotePartners.contains(s.name) {
+            scores.append(.init(name: s.name, volume: s.volume, sets: s.doneSets, prs: s.prs, isMe: false, colorIndex: 5))
+        }
+
         let session = WorkoutSession(date: w.start, end: .now, templateID: w.templateID, name: w.name, isOptional: w.isOptional, entries: entries)
         session.avgHeartRate = heartRate
+        session.crew = crewLogs
+        session.partners = crewLogs.map(\.name) + w.remotePartners
+        session.targetMinutes = w.targetMinutes
         context.insert(session)
         try? context.save()
 
-        let s = WorkoutSummary(name: w.name, duration: session.duration, sets: session.setCount, volume: session.volume, prs: prs)
+        let xp = Gamification.xp(for: session, prs: prs.filter { $0.who == me.name }.count)
+        let s = WorkoutSummary(name: w.name, date: w.start, duration: session.duration, targetMinutes: w.targetMinutes,
+                               sets: session.setCount, volume: session.volume, prs: prs,
+                               scores: scores.sorted { $0.volume > $1.volume }, xp: xp)
         summary = s
         if profile?.healthEnabled == true && !PhoneConnectivity.shared.watchWorkoutRunning {
             let start = w.start, end = session.end
             Task { await HealthService.shared.saveWorkout(start: start, end: end) }
         }
+        if CrewLink.shared.isConnected {
+            CrewLink.shared.broadcast(status(of: w, finished: true, prs: prs.filter { $0.who == me.name }.count))
+            CrewLink.shared.announce("\(me.name) a terminé sa séance avec \(Int(myVolume)) kilos soulevés.")
+        }
         PhoneConnectivity.shared.send(action: .finishWorkout)
         commit(nil)
         heartRate = nil
         clearRestNotification()
+        VoiceCoach.shared.cancelTimers()
+        VoiceCoach.shared.say(prs.isEmpty ? "Séance terminée. Bien joué." : "Séance terminée. \(prs.count) nouveau\(prs.count > 1 ? "x" : "") record\(prs.count > 1 ? "s" : "") !")
         endActivity()
         sync()
         UINotificationFeedbackGenerator().notificationOccurred(.success)
@@ -164,93 +296,154 @@ final class WorkoutEngine {
 
     // MARK: Editing sets
 
-    func setWeight(_ value: Double?, ex: Int, set: Int) {
-        guard var w = active, w.exercises.indices.contains(ex), w.exercises[ex].sets.indices.contains(set) else { return }
-        let old = w.exercises[ex].sets[set].weight
-        w.exercises[ex].sets[set].weight = value
-        // Carry the new weight to the following sets that still had the old one.
-        for k in w.exercises[ex].sets.indices where k > set && !w.exercises[ex].sets[k].done && w.exercises[ex].sets[k].weight == old {
-            w.exercises[ex].sets[k].weight = value
+    private func valid(_ w: ActiveWorkout, _ ex: Int, _ lane: Int, _ set: Int? = nil) -> Bool {
+        guard w.exercises.indices.contains(ex), w.exercises[ex].lanes.indices.contains(lane) else { return false }
+        if let set { return w.exercises[ex].lanes[lane].sets.indices.contains(set) }
+        return true
+    }
+
+    func setWeight(_ value: Double?, ex: Int, lane: Int = 0, set: Int) {
+        guard var w = active, valid(w, ex, lane, set) else { return }
+        let old = w.exercises[ex].lanes[lane].sets[set].weight
+        let warm = w.exercises[ex].lanes[lane].sets[set].isWarmup
+        w.exercises[ex].lanes[lane].sets[set].weight = value
+        // Carry the new weight to the following work sets that still had the old one.
+        for k in w.exercises[ex].lanes[lane].sets.indices where k > set {
+            let s = w.exercises[ex].lanes[lane].sets[k]
+            if !s.done && s.isWarmup == warm && s.weight == old { w.exercises[ex].lanes[lane].sets[k].weight = value }
         }
         commit(w)
         updateActivity()
     }
 
-    func setReps(_ value: Int?, ex: Int, set: Int) {
-        guard var w = active, w.exercises.indices.contains(ex), w.exercises[ex].sets.indices.contains(set) else { return }
-        w.exercises[ex].sets[set].reps = value
+    func setReps(_ value: Int?, ex: Int, lane: Int = 0, set: Int) {
+        guard var w = active, valid(w, ex, lane, set) else { return }
+        w.exercises[ex].lanes[lane].sets[set].reps = value
         commit(w)
     }
 
-    func toggle(ex: Int, set: Int) {
-        guard var w = active, w.exercises.indices.contains(ex), w.exercises[ex].sets.indices.contains(set) else { return }
-        if w.exercises[ex].sets[set].done {
-            w.exercises[ex].sets[set].done = false
+    func toggle(ex: Int, lane: Int = 0, set: Int) {
+        guard var w = active, valid(w, ex, lane, set) else { return }
+        if w.exercises[ex].lanes[lane].sets[set].done {
+            w.exercises[ex].lanes[lane].sets[set].done = false
             commit(w)
             sync()
             return
         }
-        if (w.exercises[ex].sets[set].reps ?? 0) <= 0 { w.exercises[ex].sets[set].reps = w.exercises[ex].sets[set].targetReps }
-        if w.exercises[ex].sets[set].weight == nil { w.exercises[ex].sets[set].weight = 0 }
-        w.exercises[ex].sets[set].done = true
+        var s = w.exercises[ex].lanes[lane].sets[set]
+        if (s.reps ?? 0) <= 0 { s.reps = s.targetReps }
+        if s.weight == nil { s.weight = 0 }
+        s.done = true
+        w.exercises[ex].lanes[lane].sets[set] = s
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         let e = w.exercises[ex]
-        if w.next != nil {
+        let who = w.member(e.lanes[lane])
+        if let n = w.next {
+            let rest = TimeInterval(s.isWarmup ? Int(SessionPlanner.warmupRest) : e.rest)
             w.restStart = .now
-            w.restEnd = Date().addingTimeInterval(TimeInterval(e.rest))
-            w.restLabel = e.name
+            w.restEnd = Date().addingTimeInterval(rest)
+            let nextWho = w.member(w.exercises[n.ex].lanes[n.lane])
+            w.restLabel = w.isGroup ? "\(who?.name ?? "") · au tour de \(nextWho?.name ?? "")" : e.name
             scheduleRestNotification(at: w.restEnd!, next: w)
+            let nextText = describe(n, in: w)
+            if w.isGroup, n.lane != lane {
+                VoiceCoach.shared.say("Au tour de \(nextWho?.name ?? "ton partenaire") : \(nextText).")
+                VoiceCoach.shared.cancelTimers()
+            } else {
+                VoiceCoach.shared.say("Repos, \(VoiceCoach.rest(Int(rest))).")
+                VoiceCoach.shared.scheduleRest(end: w.restEnd!, next: "C'est reparti : \(nextText).")
+            }
         } else {
             w.restStart = nil
             w.restEnd = nil
+            VoiceCoach.shared.cancelTimers()
+            VoiceCoach.shared.say("Dernière série validée. Tu peux terminer la séance.")
         }
         commit(w)
+        if CrewLink.shared.isConnected, who?.isMe == true, !s.isWarmup {
+            CrewLink.shared.announce("\(who?.name ?? "") : \(e.name), \(VoiceCoach.spoken(s.weight ?? 0)), \(s.reps ?? 0) répétitions.")
+        }
         updateActivity()
         sync()
     }
 
-    func addSet(ex: Int) {
-        guard var w = active, w.exercises.indices.contains(ex) else { return }
-        let last = w.exercises[ex].sets.last
-        w.exercises[ex].sets.append(ActiveSet(weight: last?.weight, reps: last?.targetReps ?? w.exercises[ex].repMin, targetReps: last?.targetReps ?? w.exercises[ex].repMin, percent: last?.percent))
+    /// "développé couché, 80 kilos, 8 répétitions"
+    private func describe(_ n: (ex: Int, lane: Int, set: Int), in w: ActiveWorkout) -> String {
+        let e = w.exercises[n.ex]
+        let s = e.lanes[n.lane].sets[n.set]
+        let warm = s.isWarmup ? "échauffement, " : ""
+        return "\(warm)\(e.name.lowercased()), \(VoiceCoach.spoken(s.weight ?? 0)), \(s.reps ?? s.targetReps) répétitions"
+    }
+
+    func addSet(ex: Int, lane: Int = 0) {
+        guard var w = active, valid(w, ex, lane) else { return }
+        let e = w.exercises[ex]
+        let last = e.lanes[lane].sets.last { !$0.isWarmup }
+        w.exercises[ex].lanes[lane].sets.append(ActiveSet(weight: last?.weight, reps: last?.targetReps ?? e.repMin,
+                                                          targetReps: last?.targetReps ?? e.repMin, percent: last?.percent))
         commit(w)
         sync()
     }
 
-    func removeSet(ex: Int) {
-        guard var w = active, w.exercises.indices.contains(ex), w.exercises[ex].sets.count > 1, w.exercises[ex].sets.last?.done == false else { return }
-        w.exercises[ex].sets.removeLast()
+    func removeSet(ex: Int, lane: Int = 0) {
+        guard var w = active, valid(w, ex, lane), w.exercises[ex].lanes[lane].sets.count > 1,
+              w.exercises[ex].lanes[lane].sets.last?.done == false else { return }
+        w.exercises[ex].lanes[lane].sets.removeLast()
         commit(w)
         sync()
     }
 
-    /// Rewrites the remaining sets of an exercise at a % of 1RM.
-    func applyPercent(_ pct: Double, oneRM: Double, sets count: Int, ex: Int) {
-        guard var w = active, w.exercises.indices.contains(ex) else { return }
+    /// Rewrites the remaining work sets of an exercise at a % of 1RM (the user's lane).
+    func applyPercent(_ pct: Double, oneRM: Double, sets count: Int, ex: Int, lane: Int = 0) {
+        guard var w = active, valid(w, ex, lane) else { return }
         let e = w.exercises[ex]
         let weight = Strength.round(oneRM * pct, to: e.increment)
         let reps = Strength.prescribedReps(atPercent: pct)
-        let done = e.sets.filter(\.done)
+        let kept = e.lanes[lane].sets.filter { $0.done || $0.isWarmup }
         let fresh = (0..<max(1, count)).map { _ in ActiveSet(weight: weight, reps: reps, targetReps: reps, percent: pct) }
-        w.exercises[ex].sets = done + fresh
-        w.exercises[ex].percent = pct
-        w.exercises[ex].adviceText = "\(Int((pct * 100).rounded())) % de ton 1RM (\(Fmt.kg(oneRM))) : \(count) × \(reps) à \(Fmt.kg(weight))."
-        w.exercises[ex].adviceKind = "percent"
+        w.exercises[ex].lanes[lane].sets = kept + fresh
+        if lane == 0 { w.exercises[ex].percent = pct }
+        w.exercises[ex].lanes[lane].adviceText = "\(Int((pct * 100).rounded())) % du 1RM (\(Fmt.kg(oneRM))) : \(count) × \(reps) à \(Fmt.kg(weight))."
+        w.exercises[ex].lanes[lane].adviceKind = "percent"
         commit(w)
         updateActivity()
         sync()
     }
 
-    func swap(ex: Int, to def: ExerciseDef, sessions: [WorkoutSession], records: [PersonalRecord]) {
+    func swap(ex: Int, to def: ExerciseDef, sessions: [WorkoutSession], records: [PersonalRecord], friends: [Friend]) {
         guard var w = active, w.exercises.indices.contains(ex) else { return }
         let old = w.exercises[ex]
-        let p = PlannedExercise(exerciseID: def.id, sets: old.sets.count, repMin: old.repMin, repMax: old.repMax, rest: old.rest, percent: old.percent)
-        let a = Brain.advice(for: p, sessions: sessions, records: records)
+        let workSets = max(1, old.sets.filter { !$0.isWarmup }.count)
+        let p = PlannedExercise(exerciseID: def.id, sets: workSets, repMin: old.repMin, repMax: old.repMax, rest: old.rest, percent: old.percent)
+        let lanes = old.lanes.map { l -> Lane in
+            let member = w.member(l) ?? CrewMember.me("")
+            let advice: Brain.Advice
+            if member.isMe {
+                advice = Brain.advice(for: p, sessions: sessions, records: records)
+            } else if let f = friends.first(where: { $0.id == member.id }) {
+                advice = Brain.advice(for: p, friend: f, sessions: sessions)
+            } else {
+                advice = Brain.advice(for: p, history: [], oneRM: nil)
+            }
+            return lane(for: p, member: member, advice: advice, warmups: 0)
+        }
         w.exercises[ex] = ActiveExercise(exerciseID: def.id, name: def.name, repMin: old.repMin, repMax: old.repMax, rest: old.rest,
-                                         isBarbell: def.isBarbell, increment: def.increment, adviceText: a.text, adviceKind: "\(a.kind)",
-                                         lastText: a.last.map { "\(Fmt.kg($0.weight, unit: false))×\($0.reps)" }.joined(separator: " · "),
-                                         percent: old.percent,
-                                         sets: (0..<old.sets.count).map { i in ActiveSet(weight: a.weight, reps: a.reps[safe: i] ?? old.repMin, targetReps: a.reps[safe: i] ?? old.repMin, percent: old.percent) })
+                                         isBarbell: def.isBarbell, increment: def.increment, percent: old.percent, lanes: lanes)
+        commit(w)
+        sync()
+    }
+
+    /// Adds an exercise at the end of the running workout.
+    func append(_ def: ExerciseDef, sessions: [WorkoutSession], records: [PersonalRecord], friends: [Friend]) {
+        guard var w = active else { return }
+        let p = PlannedExercise(exerciseID: def.id, sets: 3, repMin: def.compound ? 8 : 10, repMax: def.compound ? 10 : 15, rest: def.compound ? 120 : 75)
+        let lanes = w.crew.map { m -> Lane in
+            if m.isMe { return lane(for: p, member: m, advice: Brain.advice(for: p, sessions: sessions, records: records), warmups: 0) }
+            if let f = friends.first(where: { $0.id == m.id }) { return lane(for: p, member: m, advice: Brain.advice(for: p, friend: f, sessions: sessions), warmups: 0) }
+            return lane(for: p, member: m, advice: Brain.advice(for: p, history: [], oneRM: nil), warmups: 0)
+        }
+        w.exercises.append(ActiveExercise(exerciseID: def.id, name: def.name, repMin: p.repMin, repMax: p.repMax, rest: p.rest,
+                                          isBarbell: def.isBarbell, increment: def.increment, percent: nil, lanes: lanes))
         commit(w)
         sync()
     }
@@ -264,6 +457,7 @@ final class WorkoutEngine {
         if w.restStart == nil { w.restStart = .now }
         commit(w)
         scheduleRestNotification(at: w.restEnd!, next: w)
+        if let n = w.next { VoiceCoach.shared.scheduleRest(end: w.restEnd!, next: "C'est reparti : \(describe(n, in: w)).") }
         updateActivity()
         sync()
     }
@@ -274,6 +468,7 @@ final class WorkoutEngine {
         w.restEnd = nil
         commit(w)
         clearRestNotification()
+        VoiceCoach.shared.cancelTimers()
         updateActivity()
         sync()
     }
@@ -283,11 +478,20 @@ final class WorkoutEngine {
     private func handle(_ action: WatchAction) {
         switch action {
         case .completeSet:
-            if let n = active?.next { toggle(ex: n.ex, set: n.set) }
+            if let n = active?.myNext { toggle(ex: n.ex, lane: 0, set: n.set) }
         case .skipRest: skipRest()
         case .addRest: addRest(30)
         case .finishWorkout: break // finishing needs the database: done from the phone.
         }
+    }
+
+    private func status(of w: ActiveWorkout, finished: Bool = false, prs: Int = 0) -> CrewStatus {
+        let mine = w.exercises.flatMap { $0.sets.filter { !$0.isWarmup } }
+        let lastDone = w.exercises.last { $0.sets.contains(where: \.done) }
+        let lastSet = lastDone?.sets.last(where: \.done).map { "\(Fmt.kg($0.weight ?? 0)) × \($0.reps ?? 0)" } ?? ""
+        let current = w.myNext.map { w.exercises[$0.ex].name } ?? "Terminé"
+        return CrewStatus(name: w.crew.first?.name ?? "Moi", doneSets: mine.filter(\.done).count, allSets: mine.count,
+                          volume: w.myVolume, exercise: current, lastSet: lastSet, prs: prs, finished: finished, updated: .now)
     }
 
     private func sync() {
@@ -295,7 +499,8 @@ final class WorkoutEngine {
             PhoneConnectivity.shared.send(.idle)
             return
         }
-        let n = w.next
+        if CrewLink.shared.isConnected { CrewLink.shared.broadcast(status(of: w)) }
+        let n = w.myNext
         let e = n.map { w.exercises[$0.ex] }
         let s = n.flatMap { e?.sets[$0.set] }
         PhoneConnectivity.shared.send(WatchWorkoutState(
@@ -330,8 +535,9 @@ final class WorkoutEngine {
         let c = UNMutableNotificationContent()
         c.title = "Repos terminé"
         if let n = w.next {
-            let e = w.exercises[n.ex], s = e.sets[n.set]
-            c.body = "\(e.name) · série \(n.set + 1) : \(Fmt.kg(s.weight ?? 0)) × \(s.reps ?? s.targetReps)"
+            let e = w.exercises[n.ex], s = e.lanes[n.lane].sets[n.set]
+            let who = w.isGroup ? (w.member(e.lanes[n.lane])?.name ?? "") + " · " : ""
+            c.body = "\(who)\(e.name) : \(Fmt.kg(s.weight ?? 0)) × \(s.reps ?? s.targetReps)\(s.isWarmup ? " (échauffement)" : "")"
         } else {
             c.body = "Série suivante !"
         }
@@ -352,11 +558,18 @@ final class WorkoutEngine {
         guard let w = active else { return nil }
         let n = w.next
         let e = n.map { w.exercises[$0.ex] }
-        let s = n.flatMap { e?.sets[$0.set] }
-        let target = s.map { "\(Fmt.kg($0.weight ?? 0)) × \($0.reps ?? $0.targetReps)" } ?? "Termine ta séance"
+        let s = n.map { w.exercises[$0.ex].lanes[$0.lane].sets[$0.set] }
+        let who = (w.isGroup ? n.flatMap { w.member(w.exercises[$0.ex].lanes[$0.lane]) }.map { $0.name + " · " } : nil) ?? ""
+        let target = s.map { "\(who)\(Fmt.kg($0.weight ?? 0)) × \($0.reps ?? $0.targetReps)" } ?? "Termine ta séance"
+        let label = n.map { x -> String in
+            let lane = w.exercises[x.ex].lanes[x.lane]
+            let work = lane.sets.filter { !$0.isWarmup }
+            if lane.sets[x.set].isWarmup { return "Échauffement" }
+            let number = (work.firstIndex { $0.id == lane.sets[x.set].id } ?? 0) + 1
+            return "Série \(number)/\(work.count)"
+        } ?? "Bravo"
         return .init(restStart: w.isResting ? w.restStart : nil, restEnd: w.isResting ? w.restEnd : nil,
-                     exercise: e?.name ?? w.name, setLabel: n.map { "Série \($0.set + 1)/\(e?.sets.count ?? 0)" } ?? "Bravo",
-                     target: target, doneSets: w.doneSets, allSets: w.allSets)
+                     exercise: e?.name ?? w.name, setLabel: label, target: target, doneSets: w.doneSets, allSets: w.allSets)
     }
 
     private func startActivity() {
@@ -364,7 +577,7 @@ final class WorkoutEngine {
         endActivity()
         do {
             activity = try Activity<WorkoutActivityAttributes>.request(attributes: WorkoutActivityAttributes(workoutName: w.name, startedAt: w.start),
-                                            content: .init(state: state, staleDate: nil), pushType: nil)
+                                                                       content: .init(state: state, staleDate: nil), pushType: nil)
         } catch {
             activity = nil
         }

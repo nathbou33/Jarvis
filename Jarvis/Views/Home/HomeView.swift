@@ -12,6 +12,10 @@ struct HomeView: View {
     @State private var showSettings = false
     @State private var showImport = false
     @State private var showPercent = false
+    @State private var showFriends = false
+    @State private var preparing: WorkoutTemplate?
+    @Query(sort: \NutritionDay.day, order: .reverse) private var nutrition: [NutritionDay]
+    @AppStorage(Prefs.minutesKey) private var minutes = 60
 
     private var profile: Profile? { profiles.first }
     private var target: Int { profile?.weeklyTarget ?? 3 }
@@ -30,8 +34,10 @@ struct HomeView: View {
                     header
                     reactor
                     nextWorkout
+                    levelCard
                     stats
                     quickActions
+                    nutritionCard
                     lastRecord
                     bodyCard
                 }
@@ -48,6 +54,8 @@ struct HomeView: View {
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(isPresented: $showImport) { PhotoImportView() }
             .sheet(isPresented: $showPercent) { PercentSheet(exerciseID: "bench", onApply: nil) }
+            .sheet(isPresented: $showFriends) { FriendsView() }
+            .sheet(item: $preparing) { t in PrepareWorkoutView(template: t) }
         }
     }
 
@@ -105,13 +113,10 @@ struct HomeView: View {
                 HStack {
                     Label("\(next.exercises.count) exercices", systemImage: "list.bullet")
                     Spacer()
-                    Label("≈ \(next.estimatedMinutes) min", systemImage: "clock")
+                    Label("\(minutes) min · ajustable", systemImage: "clock")
                 }
                 .font(.caption).foregroundStyle(JarvisPalette.cyan.opacity(0.9))
-                Button("Lancer la séance") {
-                    engine.start(next, sessions: sessions, records: records, profile: profile)
-                    tab = .workout
-                }
+                Button("Préparer la séance") { preparing = next }
                 .buttonStyle(.neon)
             }
         } else {
@@ -134,10 +139,11 @@ struct HomeView: View {
     private var quickActions: some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionTitle(title: "Outils")
-            HStack(spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                 action("percent", "Séries à \(Int(((profile?.defaultPercent ?? 0.65) * 100).rounded())) %", JarvisPalette.cyan) { showPercent = true }
                 action("camera.viewfinder", "PR par photo", JarvisPalette.gold) { showImport = true }
-                action("waveform.circle", "Demander à Jarvis", JarvisPalette.green) { tab = .coach }
+                action("person.2.fill", "Amis & séances à plusieurs", JarvisPalette.green) { showFriends = true }
+                action("waveform.circle", "Demander à Jarvis", CrewColors.color(3)) { tab = .coach }
             }
         }
     }
@@ -148,8 +154,85 @@ struct HomeView: View {
                 Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundStyle(color).glow(color, radius: 6)
                 Text(title).font(.caption.weight(.semibold)).foregroundStyle(.white).multilineTextAlignment(.center).lineLimit(2)
             }
-            .frame(maxWidth: .infinity, minHeight: 92)
+            .frame(maxWidth: .infinity, minHeight: 86)
             .glass(cornerRadius: 18, tint: color)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var levelCard: some View {
+        let xp = Gamification.totalXP(sessions: sessions, records: records, profile: profile)
+        let level = Gamification.level(xp: xp)
+        let weekly = Gamification.challenges(sessions: sessions, records: records, profile: profile)
+        return NavigationLink {
+            AchievementsView()
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 14) {
+                    ZStack {
+                        Circle().stroke(level.color.opacity(0.2), lineWidth: 5)
+                        Circle().trim(from: 0, to: level.progress).stroke(level.color, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                            .rotationEffect(.degrees(-90))
+                        Text("\(level.level)").mono(20, .heavy).foregroundStyle(.white)
+                    }
+                    .frame(width: 54, height: 54)
+                    .glow(level.color, radius: 6)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HUDLabel("Niveau \(level.level) · \(level.rank)", color: level.color)
+                        Text("\(level.next - level.xp) XP avant le niveau \(level.level + 1)").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(.secondary)
+                }
+                HStack(spacing: 8) {
+                    ForEach(weekly) { c in
+                        VStack(spacing: 6) {
+                            ZStack {
+                                Circle().stroke(Color.white.opacity(0.1), lineWidth: 3)
+                                Circle().trim(from: 0, to: min(1, c.progress)).stroke(c.done ? JarvisPalette.green : JarvisPalette.cyan, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                                    .rotationEffect(.degrees(-90))
+                                Image(systemName: c.done ? "checkmark" : c.symbol).font(.caption.weight(.bold))
+                                    .foregroundStyle(c.done ? JarvisPalette.green : .white)
+                            }
+                            .frame(width: 36, height: 36)
+                            Text(c.title).font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.center)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+            }
+            .padding(16)
+            .glass(cornerRadius: 22, tint: level.color)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var nutritionCard: some View {
+        let goal = NutritionPlan.targets(bodyWeight: body_.first { $0.weight != nil }?.weight, goal: profile?.goal ?? .muscle)
+        let today = nutrition.first { Calendar.current.isDateInToday($0.day) }
+        let protein = today?.protein ?? 0
+        return NavigationLink {
+            NutritionView()
+        } label: {
+            HStack(spacing: 14) {
+                ZStack {
+                    Circle().stroke(JarvisPalette.green.opacity(0.2), lineWidth: 5)
+                    Circle().trim(from: 0, to: min(1, protein / max(1, goal.protein)))
+                        .stroke(JarvisPalette.green, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    Image(systemName: "fork.knife").foregroundStyle(JarvisPalette.green)
+                }
+                .frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Nutrition").font(.headline).foregroundStyle(.white)
+                    Text("Protéines \(Int(protein))/\(Int(goal.protein)) g · \(Int(today?.kcal ?? 0))/\(Int(goal.kcal)) kcal")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").foregroundStyle(.secondary)
+            }
+            .padding(16)
+            .glass(cornerRadius: 18, tint: JarvisPalette.green)
         }
         .buttonStyle(.plain)
     }

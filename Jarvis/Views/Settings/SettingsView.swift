@@ -12,6 +12,10 @@ struct SettingsView: View {
     @State private var confirmRegenerate = false
     @State private var addGym = false
     @State private var info: String?
+    @State private var showFriends = false
+    @AppStorage(Prefs.voiceKey) private var voice = true
+    @AppStorage(Prefs.warmupsKey) private var warmups = true
+    @AppStorage(Prefs.minutesKey) private var minutes = 60
 
     var body: some View {
         NavigationStack {
@@ -20,6 +24,7 @@ struct SettingsView: View {
                     ProfileSection(profile: p)
                     gymSection(p)
                     programSection(p)
+                    workoutSection
                     healthSection(p)
                 }
                 aiSection
@@ -36,6 +41,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { try? context.save(); dismiss() } } }
             .sheet(isPresented: $addGym) { NewGymSheet() }
+            .sheet(isPresented: $showFriends) { FriendsView() }
             .alert("Régénérer le programme ?", isPresented: $confirmRegenerate) {
                 Button("Régénérer", role: .destructive) { regenerate() }
                 Button("Annuler", role: .cancel) {}
@@ -78,6 +84,23 @@ struct SettingsView: View {
             NavigationLink { ProgramView() } label: { Label("Modifier les séances", systemImage: "slider.horizontal.3") }
             Button { confirmRegenerate = true } label: { Label("Régénérer pour ma salle", systemImage: "wand.and.stars") }
             if let info { Text(info).font(.caption).foregroundStyle(JarvisPalette.green) }
+        }
+    }
+
+    private var workoutSection: some View {
+        Section {
+            Stepper(value: $minutes, in: 20...150, step: 5) {
+                LabeledContent("Durée par défaut", value: "\(minutes) min")
+            }
+            Toggle(isOn: $warmups) { Label("Séries d'échauffement auto", systemImage: "flame") }
+                .tint(JarvisPalette.cyan)
+            Toggle(isOn: $voice) { Label("Coach vocal", systemImage: "speaker.wave.2.fill") }
+                .tint(JarvisPalette.cyan)
+            Button { showFriends = true } label: { Label("Mes amis d'entraînement", systemImage: "person.2.fill") }
+        } header: {
+            Text("Séances")
+        } footer: {
+            Text("La durée se change aussi avant chaque séance. Le coach vocal annonce la série suivante, la charge et la fin du repos dans tes écouteurs (la musique baisse pendant qu'il parle).")
         }
     }
 

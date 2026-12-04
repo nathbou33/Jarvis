@@ -11,6 +11,7 @@ struct CoachView: View {
     @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
     @Query(sort: \PersonalRecord.date, order: .reverse) private var records: [PersonalRecord]
     @Query(sort: \BodyEntry.date, order: .reverse) private var bodyEntries: [BodyEntry]
+    @Query(sort: \NutritionDay.day, order: .reverse) private var nutrition: [NutritionDay]
     @State private var input = ""
     @State private var streaming = ""
     @State private var thinking = false
@@ -163,7 +164,8 @@ struct CoachView: View {
         if turns.last?.text != text || turns.last?.role != "user" { turns.append(.init(role: "user", text: text)) }
         while let first = turns.first, first.role != "user" { turns.removeFirst() }
         let system = CoachContext.systemPrompt(profile: profiles.first, gym: activeGym, templates: templates,
-                                               sessions: sessions, records: records, body: bodyEntries)
+                                               sessions: sessions, records: records, body: bodyEntries,
+                                               nutrition: nutrition)
         thinking = true
         streaming = ""
         task = Task {
@@ -244,7 +246,7 @@ private struct Bubble: View {
 /// Builds the coach's system prompt from the user's data.
 enum CoachContext {
     static func systemPrompt(profile: Profile?, gym: Gym?, templates: [WorkoutTemplate], sessions: [WorkoutSession],
-                             records: [PersonalRecord], body: [BodyEntry]) -> String {
+                             records: [PersonalRecord], body: [BodyEntry], nutrition: [NutritionDay] = []) -> String {
         var s = """
         Tu es Jarvis, le coach de musculation personnel de l'utilisateur, intégré à son app iPhone. \
         Réponds en français, en tutoyant, de façon directe et concrète, comme un coach expérimenté : chiffres précis (charges en kg, séries, reps, repos), \
@@ -264,6 +266,15 @@ enum CoachContext {
             s += "Intensité par défaut des séries en % : \(Int((p.defaultPercent * 100).rounded())) % du 1RM.\n"
         }
         if let w = body.first(where: { $0.weight != nil })?.weight { s += "Poids de corps : \(Fmt.kg(w)).\n" }
+        let level = Gamification.level(xp: Gamification.totalXP(sessions: sessions, records: records, profile: profile))
+        s += "Niveau dans l'app : \(level.level) (\(level.rank)). Durée de séance préférée : \(Prefs.minutes) min.\n"
+        let goals = NutritionPlan.targets(bodyWeight: body.first(where: { $0.weight != nil })?.weight, goal: profile?.goal ?? .muscle)
+        s += "\n# Nutrition\nObjectifs/jour : \(Int(goals.protein)) g de protéines, \(Int(goals.kcal)) kcal, \(String(format: "%.1f", goals.water)) L d'eau.\n"
+        if let today = nutrition.first(where: { Calendar.current.isDateInToday($0.day) }) {
+            s += "Aujourd'hui : \(Int(today.protein)) g de protéines, \(Int(today.kcal)) kcal, \(String(format: "%.1f", today.water)) L d'eau"
+            if !today.meals.isEmpty { s += " (\(today.meals.map(\.name).joined(separator: ", ")))" }
+            s += ".\n"
+        }
         if let g = gym {
             s += "\n# Salle : \(g.name)\n"
             s += "Matériel disponible : \(g.equipment.map(\.label).sorted().joined(separator: ", ")).\n"
@@ -298,7 +309,10 @@ enum CoachContext {
         if !sessions.isEmpty {
             s += "\n# Dernières séances (de la plus récente à la plus ancienne)\n"
             for x in sessions.prefix(8) {
-                s += "## \(x.date.dayLabel) · \(x.name) · \(Fmt.clock(x.duration))\n"
+                s += "## \(x.date.dayLabel) · \(x.name) · \(Fmt.clock(x.duration))"
+                if let t = x.targetMinutes { s += " (objectif \(t) min)" }
+                if !x.partners.isEmpty { s += " avec \(x.partners.joined(separator: ", "))" }
+                s += "\n"
                 for e in x.entries {
                     s += "- \(e.name) : " + e.sets.map { "\(Fmt.kg($0.weight, unit: false))×\($0.reps)" }.joined(separator: ", ") + "\n"
                 }
