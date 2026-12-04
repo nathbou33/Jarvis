@@ -4,14 +4,15 @@ import ActivityKit
 /// Le guidage sur l'écran verrouillé et dans la Dynamic Island (Activité en direct).
 @MainActor
 final class LiveActivityController {
-    private var activity: Activity<LoopNavAttributes>?
+    // « Activity » seul désigne une sortie dans Loop : on précise celui d'ActivityKit
+    private var activity: ActivityKit.Activity<LoopNavAttributes>?
     private var lastUpdate = Date.distantPast
     private var lastState: LoopNavAttributes.ContentState?
 
     func start(title: String, state: LoopNavAttributes.ContentState) {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         end()
-        activity = try? Activity.request(attributes: LoopNavAttributes(title: title),
+        activity = try? ActivityKit.Activity<LoopNavAttributes>.request(attributes: LoopNavAttributes(title: title),
                                          content: ActivityContent(state: state, staleDate: nil),
                                          pushType: nil)
         lastState = state
