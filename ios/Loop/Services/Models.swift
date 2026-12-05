@@ -31,6 +31,15 @@ struct Settings: Codable, Equatable {
     var playlistURL = ""
     /// Lancer la musique au départ.
     var autoMusic = false
+    /// Coureur fantôme à l'allure visée, sur la carte.
+    var ghost = true
+    /// Carte sombre quand il fait nuit.
+    var nightMap = true
+    /// Proche à prévenir (sécurité).
+    var safetyName = ""
+    var safetyPhone = ""
+    /// Envoyer un message au proche au départ.
+    var safetyNotify = false
 
     init() {}
 
@@ -40,6 +49,7 @@ struct Settings: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case sport, routeType, goalMode, distanceKm, durationMin, speeds, home, voice, weeklyGoalKm, defaultGear
         case guidance, explore, musicApp, playlistURL, autoMusic
+        case ghost, nightMap, safetyName, safetyPhone, safetyNotify
     }
 
     init(from decoder: Decoder) throws {
@@ -60,6 +70,11 @@ struct Settings: Codable, Equatable {
         musicApp = try? c.decodeIfPresent(MusicApp.self, forKey: .musicApp)
         playlistURL = (try? c.decodeIfPresent(String.self, forKey: .playlistURL)) ?? d.playlistURL
         autoMusic = (try? c.decodeIfPresent(Bool.self, forKey: .autoMusic)) ?? d.autoMusic
+        ghost = (try? c.decodeIfPresent(Bool.self, forKey: .ghost)) ?? d.ghost
+        nightMap = (try? c.decodeIfPresent(Bool.self, forKey: .nightMap)) ?? d.nightMap
+        safetyName = (try? c.decodeIfPresent(String.self, forKey: .safetyName)) ?? d.safetyName
+        safetyPhone = (try? c.decodeIfPresent(String.self, forKey: .safetyPhone)) ?? d.safetyPhone
+        safetyNotify = (try? c.decodeIfPresent(Bool.self, forKey: .safetyNotify)) ?? d.safetyNotify
     }
 }
 
@@ -81,11 +96,14 @@ struct LiveSnapshot: Codable {
     var plan: Plan
     var route: PlannedRoute
     var tracker: Tracker
+    /// Séance guidée en cours et séance du plan qu'elle valide.
+    var workout: Workout?
+    var trainingRef: UUID?
 }
 
 /// Sauvegarde locale en JSON dans « Application Support ».
 struct Store {
-    enum File: String { case settings, routes, activities, gear, live }
+    enum File: String { case settings, routes, activities, gear, live, training }
 
     private let directory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]

@@ -86,13 +86,15 @@ jobs:
           sleep 30
           shoot plan 15 1-objectif
           shoot results 35 2-parcours
-          shoot live 45 3-en-direct
-          shoot summary 50 4-bilan
-          shoot activites 45 5-activites
-          shoot detail 50 6-fiche
-          shoot progres 45 7-progres
+          shoot live 50 3-gps
+          shoot seance 50 4-seance
+          shoot coach 45 5-coach
+          shoot summary 50 6-bilan
+          shoot activites 45 7-activites
+          shoot detail 50 8-fiche
+          shoot progres 45 9-progres
           xcrun simctl ui "$DEVICE" appearance dark
-          shoot results 35 8-parcours-sombre
+          shoot nuit 50 10-gps-nuit
           ls -la ios/screenshots
 
       - name: Rapport
@@ -137,7 +139,7 @@ jobs:
           for i in 1 2 3; do
             git fetch -q origin "${GITHUB_REF_NAME}" && git reset -q --hard "origin/${GITHUB_REF_NAME}"
             mkdir -p ios && rm -rf ios/ci && cp -R "$OUT/ci" ios/ci
-            if [ -d "$OUT/screenshots" ]; then mkdir -p ios/screenshots && cp "$OUT"/screenshots/*.png ios/screenshots/; fi
+            if [ -d "$OUT/screenshots" ]; then rm -rf ios/screenshots && mkdir -p ios/screenshots && cp "$OUT"/screenshots/*.png ios/screenshots/; fi
             git add ios/ci ios/screenshots 2>/dev/null || true
             git commit -q -m "CI iOS (${{ matrix.runner }}) : rapport et captures d'écran [skip ci]" || exit 0
             git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}" && break

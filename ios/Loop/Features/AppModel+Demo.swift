@@ -1,7 +1,7 @@
 import Foundation
 
 /// Mode démo pour les captures d'écran de l'App Store :
-/// `-LoopDemo plan|results|live|summary|activites|detail|progres`.
+/// `-LoopDemo plan|results|live|seance|nuit|coach|summary|activites|detail|progres`.
 /// Rien n'est enregistré sur le téléphone.
 extension AppModel {
     func runDemo(_ mode: String) async {
@@ -52,16 +52,36 @@ extension AppModel {
         }
 
         switch mode {
-        case "live":
+        case "live", "nuit":
+            demoNight = mode == "nuit"
             self.plan = plan
             var session = LiveSession(tracker: simulatedTracker(on: route, fraction: 0.42, speed: 3.125, plan: plan, endingAt: Date()), plan: plan, route: route)
             session.maneuvers = route.guidance
-            live = session
-            routes = [route]
-            selectedID = route.id
-            phase = .live
-            userLocation = live?.tracker.points.last?.coordinate
-            if let c = userLocation { camera = CameraRequest(kind: .center(c, meters: 900)) }
+            showDemoLive(session)
+        case "seance":
+            // fractionné 6 × 400 m, au milieu de la 3e fraction
+            let zones = PaceZones(raceMeters: 10_000, goalTime: 50 * 60)
+            let workout = Coach.intervals(reps: 6, distance: 400, recovery: 200, zones: zones, level: .regular)
+            let done = 2000.0 + 2 * 600 + 170
+            let seancePlan = Plan(sport: .run, type: .loop, distanceKm: workout.distance / 1000, speedKmh: workout.averageSpeedKmh)
+            self.plan = seancePlan
+            var session = LiveSession(tracker: simulatedTracker(on: route, fraction: done / route.distance, speed: 3.78, plan: seancePlan, endingAt: Date()),
+                                      plan: seancePlan, route: route)
+            session.maneuvers = route.guidance
+            session.workout = workout
+            session.stepIndex = workout.position(at: done)?.index ?? 0
+            showDemoLive(session)
+        case "coach":
+            // plan semi commencé il y a trois semaines, séances passées faites
+            let cal = calendar
+            let began = cal.date(byAdding: .day, value: -21, to: Date()) ?? Date()
+            let raceDay = cal.date(byAdding: .day, value: 70, to: Date()) ?? Date()
+            let sunday = cal.date(byAdding: .day, value: (8 - cal.component(.weekday, from: raceDay)) % 7, to: raceDay) ?? raceDay
+            var p = Coach.makePlan(race: .half, goalTime: 105 * 60, raceDate: sunday, level: .regular, perWeek: 4, today: began, calendar: cal)
+            let today = cal.startOfDay(for: Date())
+            for s in p.sessions where s.date < today { p.markDone(s.id, activity: nil, at: s.date) }
+            training = p
+            tab = .coach
         case "summary":
             // dernière sortie, plus rapide que les autres : record et badge à la clé
             let tracker = simulatedTracker(on: route, fraction: 1, speed: 3.33, plan: plan, endingAt: Date())
@@ -80,6 +100,21 @@ extension AppModel {
         default:
             break
         }
+    }
+
+    private func showDemoLive(_ session: LiveSession) {
+        var session = session
+        session.routeCum = Geo.cumulative(session.route.coords)
+        live = session
+        routes = [session.route]
+        selectedID = session.route.id
+        phase = .live
+        userLocation = session.tracker.points.last?.coordinate
+        navPose = nil
+        updatePose(nil)
+        // le cap se stabilise sur quelques positions, comme en vrai
+        updatePose(nil)
+        updatePose(nil)
     }
 
     /// Parcours de démonstration : gardés en cache entre deux lancements (les captures relancent

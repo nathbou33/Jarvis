@@ -506,3 +506,89 @@ func testWeather() throws {
     #expect(w.advice(duration: 3600, now: sixteen)?.contains("nuit") == true)       // coucher à 16:56 pendant la sortie
     #expect(w.advice(duration: 600, now: sixteen)?.contains("Pluie probable") == true)
 }
+
+// MARK: - Coach
+
+@Test("séance de fractionné : résumé, distance et étape en cours")
+func testWorkout() {
+    let zones = PaceZones(raceMeters: 10_000, goalTime: 50 * 60)
+    #expect(abs(zones.race - 300) < 0.01)
+    #expect(zones.interval < zones.tempo && zones.tempo < zones.race * 1.05 && zones.race < zones.long && zones.long < zones.easy)
+    let w = Coach.intervals(reps: 6, distance: 400, recovery: 200, zones: zones, level: .regular)
+    #expect(w.title == "Fractionné 6 × 400 m")
+    #expect(w.steps.count == 1 + 6 + 5 + 1)
+    #expect(abs(w.distance - (2000 + 2400 + 1000 + 1500)) < 0.1)
+    #expect(w.summary.hasPrefix("2 km d’échauffement · 6 × 400 m à "))
+    #expect(w.summary.hasSuffix("(récup 200 m) · 1,5 km de retour au calme"))
+    let p = w.position(at: 2000 + 400 + 200 + 150)!     // 2e fraction, 150 m faits
+    #expect(p.step.kind == .work && p.step.rep == 2 && p.step.reps == 6)
+    #expect(abs(p.remaining - 250) < 0.01)
+    #expect(w.position(at: 99_999)!.isFinished)
+    #expect(w.steps.map(\.id) == Array(0..<w.steps.count))
+}
+
+@Test("chrono conseillé et conseils d’allure")
+func testCoachGoal() {
+    // record 5 km en 25:00 → 10 km prédit ≈ 52:07, amélioré de 3 % ≈ 50:33 → arrondi à la minute
+    let goal = Coach.suggestedGoal(for: .k10, level: .regular, bests: [(5000, 1500), (1000, 270)])
+    #expect(goal == 51 * 60)
+    #expect(Coach.suggestedGoal(for: .k5, level: .beginner, bests: []) == 33 * 60)
+    #expect(Coach.paceCue(current: 320, target: 300) == .tooSlow)
+    #expect(Coach.paceCue(current: 280, target: 300) == .tooFast)
+    #expect(Coach.paceCue(current: 305, target: 300) == .good)
+    #expect(Coach.spokenPace(275) == "4 minutes 35")
+    #expect(Format.shortKm(1500) == "1,5 km" && Format.shortKm(2000) == "2 km" && Format.shortKm(400) == "400 m")
+}
+
+@Test("plan semi : semaines, jours, sortie longue, course le jour J")
+func testPlan() {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = TimeZone(identifier: "Europe/Paris")!
+    let today = cal.date(from: DateComponents(year: 2026, month: 12, day: 3, hour: 10))!   // jeudi
+    let race = cal.date(from: DateComponents(year: 2027, month: 3, day: 7, hour: 9))!      // dimanche
+    let plan = Coach.makePlan(race: .half, goalTime: 105 * 60, raceDate: race, level: .regular, perWeek: 4, today: today, calendar: cal)
+    #expect(plan.weeks == 14)
+    #expect(plan.sessions.allSatisfy { $0.date >= cal.startOfDay(for: today) && $0.date <= cal.startOfDay(for: race) })
+    #expect(plan.sessions.last?.workout.kind == .race)
+    #expect(plan.sessions.last.map { cal.isDate($0.date, inSameDayAs: race) } == true)
+    #expect(abs((plan.sessions.last?.workout.distance ?? 0) - 21_097.5) < 0.1)
+    // semaine 1 entamée : seules les séances à partir d'aujourd'hui (jeudi) restent
+    #expect(plan.sessions(inWeek: 1).count < 4)
+    #expect(plan.sessions(inWeek: 3).count == 4)
+    // la sortie longue est le dimanche et reste sous le plafond
+    let longs = plan.sessions.filter { $0.workout.kind == .long }
+    #expect(!longs.isEmpty && longs.allSatisfy { cal.component(.weekday, from: $0.date) == 1 })
+    #expect(longs.allSatisfy { $0.workout.distance <= 19_000 })
+    // le volume monte puis s'allège avant la course
+    #expect(plan.distance(ofWeek: 10) > plan.distance(ofWeek: 2))
+    #expect(plan.distance(ofWeek: 13) < plan.distance(ofWeek: 11))
+    #expect(plan.sessions.contains { $0.workout.kind == .intervals } && plan.sessions.contains { $0.workout.kind == .tempo })
+    #expect(plan.next(from: today, calendar: cal) == plan.sessions.first)
+    var done = plan
+    done.markDone(plan.sessions[0].id, activity: nil, at: today)
+    #expect(done.doneCount == 1 && done.next(from: today, calendar: cal) == plan.sessions[1])
+    #expect(plan.week(at: race, calendar: cal) == 14)
+    for s in plan.sessions { #expect(s.workout.distance >= 3000) }
+}
+
+@Test("portion de tracé entre deux abscisses")
+func testSubpath() {
+    let coords = [paris, Geo.destination(paris, bearing: 90, distance: 100), Geo.destination(paris, bearing: 90, distance: 300)]
+    let cum = Geo.cumulative(coords)
+    let part = Geo.subpath(coords, cumulative: cum, from: 50, to: 250)
+    #expect(part.count == 3)
+    #expect(abs(Geo.length(part) - 200) < 0.5)
+    #expect(Geo.subpath(coords, cumulative: cum, from: 250, to: 9999).count == 2)
+    #expect(Geo.subpath(coords, cumulative: cum, from: 300, to: 300).isEmpty)
+}
+
+@Test("jour et nuit d'après le soleil")
+func testSun() {
+    let f = ISO8601DateFormatter()
+    let noonJune = f.date(from: "2026-06-21T11:50:00Z")!       // midi solaire à Paris
+    #expect(Sun.elevation(at: paris, date: noonJune) > 60)
+    #expect(!Sun.isNight(at: paris, date: noonJune))
+    #expect(Sun.isNight(at: paris, date: f.date(from: "2026-12-04T22:00:00Z")!))
+    #expect(!Sun.isNight(at: paris, date: f.date(from: "2026-12-04T12:00:00Z")!))
+    #expect(Sun.isNight(at: paris, date: f.date(from: "2026-12-04T17:30:00Z")!))   // coucher vers 16:55
+}

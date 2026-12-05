@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 import CoreTransferable
 
 enum AppTab: Hashable {
-    case map, activities, progress
+    case map, coach, activities, progress
 }
 
 enum Phase: Equatable {
@@ -56,6 +56,32 @@ struct LiveSession {
     var rerouting = false
     var lastReroute = Date.distantPast
     var returningHome = false
+    /// Distances cumulées du parcours suivi (recalculées à chaque changement de tracé).
+    var routeCum: [Double] = []
+    /// Dernière instruction devenue « la prochaine » (pour annoncer les longues lignes droites).
+    var lastNextID = -1
+    // Séance guidée
+    var workout: Workout?
+    var trainingRef: UUID?
+    var stepIndex = -1
+    var lastCueAt = 0.0
+    var workoutDone = false
+    // Sécurité : immobile depuis longtemps
+    var stillWarned = false
+}
+
+/// Position affichée pendant la navigation (calée sur le tracé) et sens de la marche.
+struct NavPose: Equatable {
+    var coordinate: Coordinate
+    /// Cap (°), 0 = nord.
+    var heading: Double
+}
+
+/// Séance choisie dans l'onglet Coach, en attente de son parcours.
+struct PendingWorkout: Equatable {
+    var workout: Workout
+    /// Séance du plan (nil pour une séance à la carte).
+    var ref: UUID?
 }
 
 enum PickTarget: Equatable { case start, via }
@@ -143,9 +169,26 @@ final class AppModel {
     var summaryBadges: [Badge] = []
     var banner: Banner?
     var splitCount = 0
+    /// Ce qu'on a retenu de la sortie qui vient de se terminer.
+    var summaryNewStreets: Double?
+    var summaryWorkout: String?
+
+    // MARK: Navigation GPS
+    var navPose: NavPose?
+    /// Panneau du bas déplié pendant la sortie.
+    var navExpanded = false
+    /// Incrémentés pour faire vibrer le téléphone (virage, nouvelle étape de séance).
+    var turnPulse = 0
+    var stepPulse = 0
+
+    // MARK: Coach
+    var training: TrainingPlan?
+    var pendingWorkout: PendingWorkout?
 
     /// Mode démo : rien n'est enregistré sur le téléphone.
     var isDemo = false
+    /// Mode démo : carte de nuit forcée.
+    var demoNight = false
 
     let location = LocationService()
     let speaker = Speaker()
@@ -162,6 +205,7 @@ final class AppModel {
         savedRoutes = disk.load(.routes, as: [SavedRoute].self) ?? []
         var loaded = disk.load(.activities, as: [Activity].self) ?? []
         gear = disk.load(.gear, as: [Gear].self) ?? []
+        training = disk.load(.training, as: TrainingPlan.self)
         sport = settings.sport
         routeType = settings.routeType
         goalMode = settings.goalMode
@@ -378,6 +422,8 @@ final class AppModel {
         summary = nil
         summaryRecords = []
         summaryBadges = []
+        summaryNewStreets = nil
+        summaryWorkout = nil
         phase = .plan
         fitAroundStart()
     }

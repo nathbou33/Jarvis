@@ -17,9 +17,26 @@ extension AppModel {
         guard let route = selectedRoute, let plan else { return }
         var tracker = Tracker(route: route.coords, targetSpeedKmh: plan.speedKmh, splitKm: plan.sport.splitKm)
         tracker.start(at: Date())
-        begin(LiveSession(tracker: tracker, plan: plan, route: route))
-        speaker.say("C’est parti ! \(spoken(route.distance)) à parcourir.")
-        if settings.autoMusic {
+        var session = LiveSession(tracker: tracker, plan: plan, route: route)
+        if let pending = pendingWorkout, plan.sport == .run {
+            session.workout = pending.workout
+            session.trainingRef = pending.ref
+        }
+        pendingWorkout = nil
+        navExpanded = false
+        begin(session)
+        if let w = session.workout, w.isStructured {
+            speaker.say("C’est parti pour ta séance : \(w.title.replacingOccurrences(of: "×", with: "fois")).")
+        } else {
+            speaker.say("C’est parti ! \(spoken(route.distance)) à parcourir.")
+        }
+        if settings.safetyNotify && hasSafetyContact {
+            // Messages s'ouvre pour prévenir le proche ; la musique se lance ensuite depuis le panneau
+            Task {
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                notifyDeparture()
+            }
+        } else if settings.autoMusic {
             Task {
                 try? await Task.sleep(nanoseconds: 2_500_000_000)
                 launchMusic()
@@ -31,7 +48,11 @@ extension AppModel {
         guard let snapshot = pendingResume else { return }
         pendingResume = nil
         tab = .map
-        begin(LiveSession(tracker: snapshot.tracker, plan: snapshot.plan, route: snapshot.route))
+        var session = LiveSession(tracker: snapshot.tracker, plan: snapshot.plan, route: snapshot.route)
+        session.workout = snapshot.workout
+        session.trainingRef = snapshot.trainingRef
+        if let w = snapshot.workout { session.stepIndex = w.position(at: snapshot.tracker.distance)?.index ?? -1 }
+        begin(session)
     }
 
     func discardPending() {
@@ -42,7 +63,10 @@ extension AppModel {
     func begin(_ session: LiveSession) {
         var session = session
         if session.maneuvers.isEmpty { session.maneuvers = session.route.guidance }
+        session.routeCum = Geo.cumulative(session.route.coords)
         live = session
+        navPose = nil
+        updatePose(nil)
         plan = session.plan
         routes = [session.route]
         selectedID = session.route.id
@@ -83,9 +107,12 @@ extension AppModel {
         for e in events { announce(e) }
         // le guidage parle en dernier : une consigne de virage passe avant le bilan du kilomètre
         if var guided = live {
+            coach(&guided, at: Date())
             guide(&guided, at: c)
+            checkStill(&guided, at: Date())
             live = guided
         }
+        updatePose(l)
         refreshLiveActivity()
         persistLive()
     }
@@ -155,7 +182,8 @@ extension AppModel {
         guard force || now.timeIntervalSince(session.lastPersist) >= 10 else { return }
         session.lastPersist = now
         live = session
-        store.save(LiveSnapshot(plan: session.plan, route: session.route, tracker: session.tracker), to: .live)
+        store.save(LiveSnapshot(plan: session.plan, route: session.route, tracker: session.tracker,
+                                workout: session.workout, trainingRef: session.trainingRef), to: .live)
     }
 
     func finishLive() {
@@ -186,6 +214,16 @@ extension AppModel {
         )
         activity.analyze()
         record(activity)
+        // séance du plan validée si elle a été faite aux trois quarts au moins
+        summaryWorkout = nil
+        if let w = session.workout, activity.distance >= w.distance * 0.75 {
+            summaryWorkout = w.title
+            if let ref = session.trainingRef, var plan = training {
+                plan.markDone(ref, activity: activity.id, at: now)
+                training = plan
+                persist(plan, to: .training)
+            }
+        }
         speaker.say(finishSpeech(for: activity))
         showSummary(activity)
     }
@@ -194,6 +232,13 @@ extension AppModel {
     func record(_ activity: Activity) {
         let previous = activities
         summaryRecords = Records.improvements(by: activity, previous: previous)
+        // rues jamais empruntées avant cette sortie
+        summaryNewStreets = nil
+        if !previous.isEmpty {
+            let grid = Novelty.Grid(tracks: previous.prefix(80).map { $0.points.map(\.coordinate) })
+            let fresh = (1 - grid.familiarity(of: activity.points.map(\.coordinate))) * activity.distance
+            if fresh >= 200 { summaryNewStreets = fresh }
+        }
         summaryBadges = Badges.newlyUnlocked(by: activity, previous: previous, context: badgeContext)
         activities.insert(activity, at: 0)
         activities.sort { $0.date > $1.date }
@@ -208,6 +253,7 @@ extension AppModel {
             text += " Nouveau record personnel sur \(best.label.replacingOccurrences(of: "km", with: "kilomètres")) !"
         }
         if let badge = summaryBadges.first { text += " Badge débloqué : \(badge.title)." }
+        if summaryWorkout != nil, training != nil { text += " Séance du plan validée." }
         return text
     }
 

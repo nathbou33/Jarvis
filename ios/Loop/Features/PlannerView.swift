@@ -4,9 +4,11 @@ import SwiftUI
 struct PlannerView: View {
     @Environment(AppModel.self) private var model
     @State private var editingMusic = false
+    @State private var editingOptions = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            PendingWorkoutRow()
             StartRow()
             if model.showStartOptions {
                 StartOptions()
@@ -54,28 +56,11 @@ struct PlannerView: View {
                 .tint(Theme.accent)
             }
 
-            Button {
-                editingMusic = true
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "music.note")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(model.settings.musicApp?.tint ?? Theme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text("Musique").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                        Text(model.musicSummary + (model.settings.autoMusic ? " · au départ" : ""))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
-                }
-                .padding(10)
-                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
-            .buttonStyle(.plain)
+            SettingRow(symbol: "music.note", tint: model.settings.musicApp?.tint ?? Theme.accent, title: "Musique",
+                       subtitle: model.musicSummary + (model.settings.autoMusic ? " · au départ" : "")) { editingMusic = true }
+
+            SettingRow(symbol: "shield.lefthalf.filled", tint: Color(red: 0.06, green: 0.48, blue: 0.32), title: "Sécurité et guidage",
+                       subtitle: model.safetySummary) { editingOptions = true }
 
             Button {
                 model.generate()
@@ -117,6 +102,9 @@ struct PlannerView: View {
         .sheet(isPresented: $editingMusic) {
             MusicSettingsView()
                 .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $editingOptions) {
+            RunOptionsView()
         }
     }
 }

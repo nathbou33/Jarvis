@@ -11,6 +11,7 @@ extension AppModel {
         guard newSport != sport else { return }
         editing = nil
         sport = newSport
+        if newSport != .run { pendingWorkout = nil }
         settings.sport = newSport
         target.speedKmh = settings.speed(for: newSport)
         target.setMode(goalMode)

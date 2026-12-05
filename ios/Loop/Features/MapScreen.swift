@@ -11,6 +11,13 @@ enum Theme {
     static let navBackground = LinearGradient(colors: [Color(red: 0.16, green: 0.12, blue: 0.42), Color(red: 0.09, green: 0.07, blue: 0.24)],
                                               startPoint: .topLeading, endPoint: .bottomTrailing)
     static let routeStyle = StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round)
+    /// Bandeau du prochain virage pendant la navigation (vert « GPS »), plus vif au moment de tourner.
+    static let navGreen = LinearGradient(colors: [Color(red: 0.06, green: 0.48, blue: 0.32), Color(red: 0.03, green: 0.36, blue: 0.24)],
+                                         startPoint: .top, endPoint: .bottom)
+    static let navNow = LinearGradient(colors: [Color(red: 0.1, green: 0.62, blue: 0.4), Color(red: 0.05, green: 0.5, blue: 0.32)],
+                                       startPoint: .top, endPoint: .bottom)
+    /// Flèche du virage dessinée sur la carte.
+    static let navTurn = Color(red: 0.05, green: 0.36, blue: 0.24)
 }
 
 /// Carte Plans plein écran : départ, parcours proposés, bornes km, sens, trace en direct.

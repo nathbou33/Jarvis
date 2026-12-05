@@ -16,6 +16,19 @@ struct SummaryView: View {
                     CelebrationCard(records: model.summaryRecords, badges: model.summaryBadges)
                 }
 
+                if let workout = model.summaryWorkout {
+                    Label(model.training != nil ? "Séance du plan validée : \(workout)" : "Séance faite : \(workout)",
+                          systemImage: "checkmark.seal.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.green)
+                }
+
+                if let fresh = model.summaryNewStreets {
+                    Label("\(Format.distance(fresh, digits: 1)) de rues jamais empruntées", systemImage: "sparkles")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+
                 ActivityStatsGrid(activity: a)
 
                 if !a.splits.isEmpty {

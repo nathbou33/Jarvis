@@ -11,6 +11,9 @@ struct RootView: View {
             MapTab()
                 .tabItem { Label("Carte", systemImage: "map.fill") }
                 .tag(AppTab.map)
+            CoachTab()
+                .tabItem { Label("Coach", systemImage: "figure.run.circle.fill") }
+                .tag(AppTab.coach)
             ActivitiesTab()
                 .tabItem { Label("Activités", systemImage: "list.bullet.rectangle.portrait.fill") }
                 .tag(AppTab.activities)
@@ -54,20 +57,27 @@ struct MapTab: View {
 
     var body: some View {
         @Bindable var model = model
-        ZStack(alignment: .top) {
-            MapScreen()
-                .ignoresSafeArea(edges: .top)
+        Group {
+            if model.phase == .live {
+                // pendant la sortie : l'écran GPS plein écran
+                NavigationScreen()
+            } else {
+                ZStack(alignment: .top) {
+                    MapScreen()
+                        .ignoresSafeArea(edges: .top)
 
-            BottomPanel(height: $model.panelHeight, onFractionChange: { model.sheetFraction = $0 }) {
-                switch model.phase {
-                case .plan: PlannerView()
-                case .results: ResultsView()
-                case .live: LiveView()
-                case .summary: SummaryView()
+                    BottomPanel(height: $model.panelHeight, onFractionChange: { model.sheetFraction = $0 }) {
+                        switch model.phase {
+                        case .plan: PlannerView()
+                        case .results: ResultsView()
+                        case .live: EmptyView()
+                        case .summary: SummaryView()
+                        }
+                    }
+
+                    TopBar()
                 }
             }
-
-            TopBar()
         }
         .toolbar(model.phase == .live ? .hidden : .visible, for: .tabBar)
         .onChange(of: model.phase) { _, phase in model.panelHeight = PanelHeight.preferred(for: phase) }
@@ -83,18 +93,10 @@ struct TopBar: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            if model.phase == .live && model.guidanceEnabled {
-                NavBanner()
-                HStack {
-                    Spacer()
-                    MapButton(symbol: "location.fill", label: "Me recentrer") { model.locateMe() }
-                }
-            } else {
-                HStack(alignment: .top) {
-                    BrandPill()
-                    Spacer()
-                    MapButton(symbol: model.phase == .live ? "location.fill" : "location", label: "Me localiser") { model.locateMe() }
-                }
+            HStack(alignment: .top) {
+                BrandPill()
+                Spacer()
+                MapButton(symbol: "location", label: "Me localiser") { model.locateMe() }
             }
             if model.pickingOnMap {
                 HStack(spacing: 12) {

@@ -180,6 +180,22 @@ public enum Geo {
         return out
     }
 
+    /// Portion du tracé entre les abscisses `from` et `to` (m), bouts interpolés compris.
+    public static func subpath(_ coords: [Coordinate], cumulative cum: [Double], from: Double, to: Double) -> [Coordinate] {
+        guard coords.count > 1, let total = cum.last else { return coords }
+        let a = max(0, min(total, from)), b = max(a, min(total, to))
+        guard b > a else { return [] }
+        var out = [point(at: a, on: coords, cumulative: cum)]
+        var i = index(in: cum, atLeast: a)
+        if cum[i] <= a { i += 1 }
+        while i < coords.count, cum[i] < b {
+            out.append(coords[i])
+            i += 1
+        }
+        out.append(point(at: b, on: coords, cumulative: cum))
+        return out
+    }
+
     /// `count` points régulièrement espacés le long du tracé, avec leur abscisse.
     public static func resample(_ coords: [Coordinate], count: Int) -> [(along: Double, point: Coordinate)] {
         let cum = cumulative(coords)

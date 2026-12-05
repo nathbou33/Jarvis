@@ -131,15 +131,28 @@ extension AppModel {
     func guide(_ session: inout LiveSession, at position: Coordinate) {
         guard settings.guidance else { return }
         let bike = session.plan.sport == .bike
-        let far = bike ? 250.0 : 120.0
-        let near = bike ? 45.0 : 22.0
+        let far = bike ? 300.0 : 150.0
+        let near = bike ? 50.0 : 25.0
         let along = session.tracker.along
         if let m = Navigation.next(session.maneuvers, after: along), m.kind != .arrive {
             let d = m.along - along
             let stage = session.announced[m.id] ?? 0
+            // nouvelle instruction loin devant : on annonce la ligne droite, comme un GPS
+            if session.lastNextID != m.id {
+                session.lastNextID = m.id
+                if d > (bike ? 1500 : 700), along > 40, stage == 0 {
+                    speaker.say("Continue tout droit pendant \(Navigation.spokenDistance(d)).", interrupt: false)
+                }
+            }
             if d <= near, stage < 2 {
                 session.announced[m.id] = 2
-                speaker.say(m.instruction + ".")
+                var text = m.instruction
+                if let then = session.maneuvers.first(where: { $0.along > m.along + 1 }), then.kind != .arrive,
+                   then.along - m.along < (bike ? 120 : 60) {
+                    text += ", puis " + then.action.prefix(1).lowercased() + then.action.dropFirst()
+                }
+                speaker.say(text + ".")
+                turnPulse += 1
             } else if d <= far, d > near * 1.8, stage < 1 {
                 session.announced[m.id] = 1
                 let action = m.instruction.prefix(1).lowercased() + m.instruction.dropFirst()
@@ -168,9 +181,10 @@ extension AppModel {
             if let updated {
                 apply(updated, to: &s)
             } else {
-                show("Recalcul impossible pour le moment : reviens vers le tracé violet.", error: true)
+                show("Recalcul impossible pour le moment : reviens vers le tracé.", error: true)
             }
             live = s
+            updatePose(nil)
             persistLive(force: true)
             refreshLiveActivity(force: true)
         }
@@ -190,6 +204,7 @@ extension AppModel {
                 s.returningHome = true
                 apply(route, to: &s)
                 live = s
+                updatePose(nil)
                 persistLive(force: true)
                 refreshLiveActivity(force: true)
                 speaker.say("Retour au départ : \(spoken(route.distance)).")
@@ -203,6 +218,8 @@ extension AppModel {
 
     private func apply(_ route: PlannedRoute, to s: inout LiveSession) {
         s.route = route
+        s.routeCum = Geo.cumulative(route.coords)
+        s.lastNextID = -1
         s.tracker.replaceRoute(route.coords)
         s.maneuvers = route.guidance
         s.announced = [:]
