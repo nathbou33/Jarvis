@@ -108,6 +108,11 @@ struct NavMap: View {
     @State private var cameraHeading = 0.0
     /// Où apparaît le coureur à l'écran quand la caméra le suit (fixe : c'est la carte qui défile).
     @State private var puck: CGPoint?
+    /// Décalage de la caméra vers l'avant (part de sa distance), calé pour que le coureur
+    /// apparaisse aux deux tiers de la hauteur de l'écran, comme dans Waze.
+    @State private var lookAhead = 0.12
+    @State private var calibrations = 0
+    @State private var mapSize: CGSize = .zero
 
     var body: some View {
         MapReader { proxy in
@@ -177,8 +182,17 @@ struct NavMap: View {
                 cameraHeading = context.camera.heading
             }
             .onMapCameraChange(frequency: .onEnd) { _ in
-                guard follow, let pose = model.navPose, let p = proxy.convert(pose.coordinate.cl, to: .local) else { return }
-                puck = p
+                guard follow, let pose = model.navPose else { return }
+                let point = proxy.convert(pose.coordinate.cl, to: .local)
+                if let point { puck = point }
+                calibrate(point, pose: pose)
+            }
+            .background {
+                GeometryReader { geo in
+                    Color.clear
+                        .onAppear { mapSize = geo.size }
+                        .onChange(of: geo.size) { _, size in mapSize = size }
+                }
             }
             .onChange(of: model.navPose) { _, pose in
                 guard follow, let pose else { return }
@@ -199,8 +213,29 @@ struct NavMap: View {
     /// Caméra inclinée, orientée dans le sens de la marche, le coureur dans le bas de l'écran.
     private func camera(for pose: NavPose) -> MapCamera {
         let distance = model.navCameraDistance
-        let center = Geo.destination(pose.coordinate, bearing: pose.heading, distance: distance * 0.32)
+        let center = Geo.destination(pose.coordinate, bearing: pose.heading, distance: distance * lookAhead)
         return MapCamera(centerCoordinate: center.cl, distance: distance, heading: pose.heading, pitch: 60)
+    }
+
+    /// Ajuste le décalage de la caméra d'après la position réelle du coureur à l'écran
+    /// (quelques essais au début de la sortie, puis plus rien).
+    private func calibrate(_ point: CGPoint?, pose: NavPose) {
+        let h = mapSize.height
+        guard h > 0, calibrations < 10 else { return }
+        let target = h * 0.68, middle = h / 2
+        if let point, abs(point.y - target) <= h * 0.03 {
+            calibrations = 10
+            return
+        }
+        calibrations += 1
+        if let point, point.y - middle > 8 {
+            lookAhead = min(0.45, max(0, lookAhead * (target - middle) / (point.y - middle)))
+        } else if point != nil {
+            lookAhead = min(0.45, lookAhead + 0.06)
+        } else {
+            lookAhead *= 0.5
+        }
+        position = .camera(camera(for: pose))
     }
 
     private func recenter(animated: Bool) {

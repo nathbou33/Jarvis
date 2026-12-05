@@ -55,7 +55,9 @@ extension AppModel {
         case "live", "nuit":
             demoNight = mode == "nuit"
             self.plan = plan
-            var session = LiveSession(tracker: simulatedTracker(on: route, fraction: 0.42, speed: 3.125, plan: plan, endingAt: Date()), plan: plan, route: route)
+            // dernière position « à l'instant » de la capture (l'app met quelques secondes à s'afficher)
+            var session = LiveSession(tracker: simulatedTracker(on: route, fraction: 0.42, speed: 3.125, plan: plan, endingAt: Date().addingTimeInterval(40)),
+                                      plan: plan, route: route)
             session.maneuvers = route.guidance
             showDemoLive(session)
         case "seance":
@@ -65,7 +67,8 @@ extension AppModel {
             let done = 2000.0 + 2 * 600 + 170
             let seancePlan = Plan(sport: .run, type: .loop, distanceKm: workout.distance / 1000, speedKmh: workout.averageSpeedKmh)
             self.plan = seancePlan
-            var session = LiveSession(tracker: simulatedTracker(on: route, fraction: done / route.distance, speed: 3.78, plan: seancePlan, endingAt: Date()),
+            var session = LiveSession(tracker: simulatedTracker(on: route, fraction: done / route.distance, speed: 3.6, plan: seancePlan,
+                                                                endingAt: Date().addingTimeInterval(40)),
                                       plan: seancePlan, route: route)
             session.maneuvers = route.guidance
             session.workout = workout

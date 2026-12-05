@@ -73,7 +73,7 @@ jobs:
           xcrun simctl install "$DEVICE" ios/build/Build/Products/Debug-iphonesimulator/Loop.app
           xcrun simctl privacy "$DEVICE" grant location "$BUNDLE_ID" || true
           xcrun simctl location "$DEVICE" set 48.8708,2.3655 || true
-          mkdir -p ios/screenshots
+          rm -rf ios/screenshots && mkdir -p ios/screenshots
           shoot() {
             xcrun simctl terminate "$DEVICE" "$BUNDLE_ID" || true
             xcrun simctl launch "$DEVICE" "$BUNDLE_ID" -LoopDemo "$1"
