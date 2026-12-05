@@ -510,7 +510,7 @@ struct PaceBubble: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let sport = model.live?.plan.sport ?? .run
-            let speed = model.live?.tracker.currentSpeed(at: context.date) ?? 0
+            let speed = model.liveSpeed(at: context.date)
             let value = sport.usesPace ? (speed > 0.5 ? Format.pace(1000 / speed) : "–:––") : (speed > 0.3 ? Format.speed(speed * 3.6) : "0")
             let cue: PaceCue? = speed > 0.5 ? model.currentTargetPace.map { Coach.paceCue(current: 1000 / speed, target: $0) } : nil
             VStack(spacing: -2) {

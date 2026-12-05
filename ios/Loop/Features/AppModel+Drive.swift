@@ -93,6 +93,14 @@ extension AppModel {
 
     // MARK: Séance guidée
 
+    /// Vitesse du moment (m/s). En démo, mesurée à la dernière position simulée
+    /// pour ne pas dépendre du temps que met la capture à se faire.
+    func liveSpeed(at date: Date) -> Double {
+        guard let tracker = live?.tracker else { return 0 }
+        if isDemo, let last = tracker.points.last?.time { return tracker.currentSpeed(at: last) }
+        return tracker.currentSpeed(at: date)
+    }
+
     /// Étape en cours de la séance.
     var workoutPosition: WorkoutPosition? {
         guard let live, let w = live.workout, w.isStructured else { return nil }
