@@ -16,6 +16,12 @@ struct SettingsView: View {
     @AppStorage(Prefs.voiceKey) private var voice = true
     @AppStorage(Prefs.warmupsKey) private var warmups = true
     @AppStorage(Prefs.minutesKey) private var minutes = 60
+    @AppStorage(Prefs.absKey) private var abs = true
+    @AppStorage(Prefs.cardioModeKey) private var cardioMode = CardioMode.off.rawValue
+    @AppStorage(Prefs.cardioMinutesKey) private var cardioMinutes = 10
+    @AppStorage(Prefs.cardioPlacementKey) private var cardioPlacement = CardioPlacement.end.rawValue
+    @AppStorage(Prefs.cardioMachineKey) private var cardioMachine = Equipment.treadmill.rawValue
+    @AppStorage(Prefs.cardioProtocolKey) private var cardioKind = CardioKind.liss.rawValue
 
     var body: some View {
         NavigationStack {
@@ -25,6 +31,8 @@ struct SettingsView: View {
                     gymSection(p)
                     programSection(p)
                     workoutSection
+                    cardioSection
+                    RemindersSection()
                     healthSection(p)
                 }
                 aiSection
@@ -94,6 +102,8 @@ struct SettingsView: View {
             }
             Toggle(isOn: $warmups) { Label("Séries d'échauffement auto", systemImage: "flame") }
                 .tint(JarvisPalette.cyan)
+            Toggle(isOn: $abs) { Label("Abdos en fin de séance", systemImage: "figure.core.training") }
+                .tint(JarvisPalette.cyan)
             Toggle(isOn: $voice) { Label("Coach vocal", systemImage: "speaker.wave.2.fill") }
                 .tint(JarvisPalette.cyan)
             Button { showFriends = true } label: { Label("Mes amis d'entraînement", systemImage: "person.2.fill") }
@@ -101,6 +111,40 @@ struct SettingsView: View {
             Text("Séances")
         } footer: {
             Text("La durée se change aussi avant chaque séance. Le coach vocal annonce la série suivante, la charge et la fin du repos dans tes écouteurs (la musique baisse pendant qu'il parle).")
+        }
+    }
+
+    private var cardioSection: some View {
+        Section {
+            Picker(selection: $cardioMode) {
+                ForEach(CardioMode.allCases) { Text($0.label).tag($0.rawValue) }
+            } label: {
+                Label("Cardio", systemImage: "heart.fill")
+            }
+            if cardioMode != CardioMode.off.rawValue {
+                Picker("Machine préférée", selection: $cardioMachine) {
+                    ForEach(CardioLibrary.machines, id: \.self) { Text(CardioLibrary.name($0)).tag($0.rawValue) }
+                }
+            }
+            if cardioMode == CardioMode.inSession.rawValue {
+                Picker("Moment", selection: $cardioPlacement) {
+                    ForEach(CardioPlacement.allCases) { Text($0.label).tag($0.rawValue) }
+                }
+                Picker("Programme", selection: $cardioKind) {
+                    ForEach(CardioKind.inSessionKinds) { Text($0.label).tag($0.rawValue) }
+                }
+                Stepper(value: $cardioMinutes, in: 5...40, step: 5) {
+                    LabeledContent("Durée", value: "\(cardioMinutes) min")
+                }
+            }
+        } header: {
+            Text("Cardio")
+        } footer: {
+            switch CardioMode(rawValue: cardioMode) ?? .off {
+            case .inSession: Text("Un bloc de cardio est ajouté à chaque séance et compté dans la durée choisie. Tu peux le changer ou l'enlever avant de lancer.")
+            case .separate: Text("Lance ta séance cardio depuis l'onglet Séance › Séance cardio, le jour que tu veux.")
+            case .off: Text("Aucun cardio proposé. Tu peux toujours en ajouter un pendant une séance.")
+            }
         }
     }
 
@@ -232,6 +276,7 @@ struct GymEditView: View {
     @Query private var gyms: [Gym]
     @State private var equipment: Set<Equipment> = []
     @State private var loaded = false
+    @State private var scanMachines = false
 
     var body: some View {
         ScrollView {
@@ -242,6 +287,10 @@ struct GymEditView: View {
                     .glass(cornerRadius: 14)
                 Text("\(ExerciseLibrary.available(with: equipment).count) exercices possibles avec ce matériel.")
                     .font(.subheadline).foregroundStyle(JarvisPalette.cyan)
+                Button { scanMachines = true } label: {
+                    Label("Scanner les machines de ma salle", systemImage: "camera.viewfinder").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.neon(JarvisPalette.gold, filled: false))
                 GymEquipmentEditor(equipment: $equipment)
                 if gyms.count > 1 {
                     Button("Supprimer cette salle", role: .destructive) {
@@ -266,6 +315,9 @@ struct GymEditView: View {
             guard !loaded else { return }
             loaded = true
             equipment = gym.equipment
+        }
+        .sheet(isPresented: $scanMachines, onDismiss: { equipment = gym.equipment }) {
+            GymScanView(gym: gym)
         }
         .onChange(of: equipment) {
             gym.equipment = equipment

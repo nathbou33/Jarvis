@@ -196,11 +196,16 @@ struct StatsView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(s.name).font(.headline).foregroundStyle(.white)
-                            Text("\(s.date.dayLabel) · \(Fmt.clock(s.duration)) · \(s.setCount) séries").font(.caption).foregroundStyle(.secondary)
+                            Text("\(s.date.dayLabel) · \(Fmt.clock(s.duration))" + (s.setCount > 0 ? " · \(s.setCount) séries" : "") + (s.cardio.isEmpty ? "" : " · \(Int(s.cardioMinutes.rounded())) min cardio"))
+                                .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text(s.volume >= 1000 ? String(format: "%.1f t", s.volume / 1000) : "\(Int(s.volume)) kg")
-                            .mono(15, .bold).foregroundStyle(JarvisPalette.cyan)
+                        if s.isCardioOnly {
+                            Image(systemName: "heart.fill").foregroundStyle(JarvisPalette.red)
+                        } else {
+                            Text(s.volume >= 1000 ? String(format: "%.1f t", s.volume / 1000) : "\(Int(s.volume)) kg")
+                                .mono(15, .bold).foregroundStyle(JarvisPalette.cyan)
+                        }
                         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(14)
@@ -229,6 +234,18 @@ struct SessionDetailView: View {
                     StatTile(value: Fmt.clock(session.duration), label: "Durée")
                     StatTile(value: "\(session.setCount)", label: "Séries", color: JarvisPalette.green)
                     StatTile(value: "\(Int(session.volume)) kg", label: "Volume", color: JarvisPalette.gold)
+                }
+                ForEach(Array(session.cardio.enumerated()), id: \.offset) { _, c in
+                    Card(tint: JarvisPalette.red) {
+                        HStack {
+                            Label(c.machineName, systemImage: "heart.fill").font(.headline).foregroundStyle(.white)
+                            Spacer()
+                            Text(Fmt.clock(c.seconds)).mono(15, .bold).foregroundStyle(JarvisPalette.red)
+                        }
+                        Text([c.kindLabel, c.distance.map { String(format: "%.2f km", $0) }, c.kcal.map { "\(Int($0)) kcal" }]
+                            .compactMap { $0 }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 if let hr = session.avgHeartRate {
                     Label("\(Int(hr)) bpm en moyenne", systemImage: "heart.fill").foregroundStyle(JarvisPalette.red)

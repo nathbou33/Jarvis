@@ -3,7 +3,22 @@ import SwiftData
 
 @main
 struct JarvisApp: App {
-    @State private var engine = WorkoutEngine()
+    @State private var engine: WorkoutEngine
+    private let container: ModelContainer
+
+    init() {
+        let c: ModelContainer
+        do {
+            c = try ModelContainer(for: Schema(JarvisSchema.models))
+        } catch {
+            fatalError("Base de données impossible à ouvrir : \(error)")
+        }
+        container = c
+        let e = WorkoutEngine()
+        // The Watch can start and finish workouts on its own: the engine needs the database.
+        e.container = c
+        _engine = State(initialValue: e)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -12,7 +27,7 @@ struct JarvisApp: App {
                 .preferredColorScheme(.dark)
                 .tint(JarvisPalette.cyan)
         }
-        .modelContainer(for: JarvisSchema.models)
+        .modelContainer(container)
     }
 }
 
@@ -43,6 +58,7 @@ struct MainTabs: View {
     @Query private var sessions: [WorkoutSession]
     @Query private var templates: [WorkoutTemplate]
     @Query private var records: [PersonalRecord]
+    @Query private var gyms: [Gym]
     @State private var tab: AppTab = .home
 
     var body: some View {
@@ -65,7 +81,10 @@ struct MainTabs: View {
         }
         .toolbarBackground(.visible, for: .tabBar)
         .toolbarBackground(JarvisPalette.ink.opacity(0.92), for: .tabBar)
-        .onAppear(perform: refreshWidget)
+        .onAppear {
+            GymMigration.run(gyms)
+            refreshWidget()
+        }
         .onChange(of: sessions.count) { refreshWidget() }
         .onChange(of: records.count) { refreshWidget() }
         .onChange(of: phase) { if phase == .active { refreshWidget() } }
@@ -74,5 +93,6 @@ struct MainTabs: View {
 
     private func refreshWidget() {
         WorkoutEngine.refreshWidget(sessions: sessions, templates: templates, records: records, target: profiles.first?.weeklyTarget ?? 3)
+        RemindersSection.reschedule(sessions: sessions, templates: templates)
     }
 }

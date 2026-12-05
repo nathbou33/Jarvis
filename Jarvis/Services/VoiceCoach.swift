@@ -6,10 +6,17 @@ enum Prefs {
     static let voiceKey = "jarvis.voiceCoach"
     static let warmupsKey = "jarvis.warmups"
     static let minutesKey = "jarvis.sessionMinutes"
+    static let absKey = "jarvis.absFinisher"
+    static let cardioModeKey = "jarvis.cardioMode"
+    static let cardioMinutesKey = "jarvis.cardioMinutes"
+    static let cardioPlacementKey = "jarvis.cardioPlacement"
+    static let cardioMachineKey = "jarvis.cardioMachine"
+    static let cardioProtocolKey = "jarvis.cardioProtocol"
 
     static var voice: Bool { UserDefaults.standard.object(forKey: voiceKey) as? Bool ?? true }
     static var warmups: Bool { UserDefaults.standard.object(forKey: warmupsKey) as? Bool ?? true }
     static var minutes: Int { UserDefaults.standard.object(forKey: minutesKey) as? Int ?? 60 }
+    static var abs: Bool { UserDefaults.standard.object(forKey: absKey) as? Bool ?? true }
 }
 
 /// Jarvis speaks in the earbuds: next set, rest countdown, partner's turn. Music is lowered while it talks.
@@ -57,6 +64,27 @@ final class VoiceCoach: NSObject, AVSpeechSynthesizerDelegate {
             guard !Task.isCancelled else { return }
             await MainActor.run { self?.say(next) }
         })
+    }
+
+    private var cardioTimers: [Task<Void, Never>] = []
+
+    /// Spoken cues at given times (cardio phases).
+    func schedule(_ cues: [(at: Date, text: String)]) {
+        cancelCardio()
+        guard Prefs.voice else { return }
+        for c in cues where c.at > Date() {
+            let delay = c.at.timeIntervalSinceNow
+            cardioTimers.append(Task { [weak self] in
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { return }
+                await MainActor.run { self?.say(c.text) }
+            })
+        }
+    }
+
+    func cancelCardio() {
+        cardioTimers.forEach { $0.cancel() }
+        cardioTimers = []
     }
 
     func cancelTimers() {

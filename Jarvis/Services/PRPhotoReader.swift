@@ -11,6 +11,14 @@ struct RecordDraft: Identifiable, Hashable {
     var reps: Int
     var date: Date
     var include = true
+    /// Exercise name as read on the photo (used for exercises Jarvis doesn't know).
+    var label = ""
+    /// Index of the line it comes from.
+    var line: Int?
+
+    /// Id saved for an exercise the library doesn't know: "custom.<name>".
+    var customID: String { "custom." + label.folded.replacingOccurrences(of: " ", with: "-") }
+    var cleanLabel: String { label.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)).capitalized }
 }
 
 /// A piece of text read on the photo, with its position (Vision coordinates: 0-1, origin bottom-left).
@@ -279,11 +287,14 @@ enum PRPhotoReader {
         var current: ExerciseDef?
         var currentText = ""
         var currentDate = Date()
-        for raw in lines {
+        // A "KG  REPS" column header was seen: the next rows are "set  load  reps".
+        var table = false
+        for (index, raw) in lines.enumerated() {
             let line = raw.trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty else { continue }
             if let d = date(in: line) { currentDate = d }
             let folded = line.folded
+            if isColumnHeader(folded) { table = true; continue }
             // The exercise name is the text before the first number.
             let namePart = line.split(whereSeparator: { $0.isNumber }).first.map(String.init) ?? line
             if let e = ExerciseLibrary.match(namePart) ?? ExerciseLibrary.match(line) {
@@ -294,20 +305,51 @@ enum PRPhotoReader {
                 // An unknown exercise heading: don't attach the next sets to the previous exercise.
                 current = nil
                 currentText = line
+            } else if namePart.folded.filter(\.isLetter).count >= 4 && !isNoise(folded) && date(in: line) == nil
+                        && !namePart.folded.split(separator: " ").allSatisfy({ headerWords.contains(String($0)) || $0.count <= 2 }) {
+                // "Machine XYZ 50 kg x 10": a name Jarvis doesn't know, followed by a lift.
+                current = nil
+                currentText = namePart.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters).union(.symbols))
             }
             guard !isNoise(folded) else { continue }
-            var found = lifts(in: line)
+            var found: [Lift] = []
+            if table, let l = columnRow(line) { found = [l] } else { found = lifts(in: line) }
+            // Bodyweight or held for time: "Vertical knee raise 15 reps", "Planche 90 s".
+            if found.isEmpty, let m = matches(line, small.replacingOccurrences(of: "{1,2}", with: "{1,3}") + #"\s*(reps?|rép\w*|fois|s|sec\w*)\b"#).first,
+               let r = Int(m.groups[1]), r >= 1, r <= 600 {
+                found = [Lift(weight: 0, reps: r)]
+            }
             // Board style "SQUAT   140": an exercise and one bare number.
             if found.isEmpty, current != nil, let e = ExerciseLibrary.match(namePart), e.id == current?.id {
                 let nums = matches(line, n + #"(?![\d.,])"#).compactMap { num($0.groups[1]) }.filter { $0 >= 10 && $0 <= 450 }
                 if nums.count == 1 { found = [Lift(weight: nums[0], reps: 1)] }
             }
+            // Warm-up rows ("W", "É", "échauffement") are unticked.
+            let warmup = folded.hasPrefix("w ") || folded.hasPrefix("e ") || folded.contains("echauffement") || folded.contains("warm")
             for l in found {
-                let label = currentText.isEmpty ? line : currentText
-                out.append(RecordDraft(exerciseID: current?.id, rawText: label + (label == line ? "" : " · " + line), weight: l.weight, reps: l.reps, date: currentDate))
+                let label = currentText.isEmpty ? namePart : currentText
+                out.append(RecordDraft(exerciseID: current?.id, rawText: label + (label == line ? "" : " · " + line), weight: l.weight, reps: l.reps,
+                                       date: currentDate, include: !warmup, label: label, line: index))
             }
         }
-        return bestPerExercise(out)
+        return out
+    }
+
+    /// "SET  PREVIOUS  KG  REPS", "Série  Poids  Rép.", "WEIGHT & REPS"…
+    static func isColumnHeader(_ folded: String) -> Bool {
+        let words = Set(folded.split(separator: " ").map(String.init))
+        let load: Set<String> = ["kg", "kgs", "lbs", "lb", "poids", "weight", "charge"]
+        let reps: Set<String> = ["reps", "rep", "rep.", "repetitions", "rept", "rps"]
+        return !words.isDisjoint(with: load) && !words.isDisjoint(with: reps) && folded.rangeOfCharacter(from: .decimalDigits) == nil
+    }
+
+    /// A row of a workout-app table: "1   80   8", "W  40  12 ✓", "2  80 kg x 8  85  6" (previous column then this one).
+    static func columnRow(_ line: String) -> Lift? {
+        let cleaned = line.replacingOccurrences(of: #"[✓✔☑]"#, with: " ", options: .regularExpression)
+        guard let m = matches(cleaned, n + #"\s*(kg|kgs|lbs?)?\s+"# + small + #"\s*(?:reps?)?\s*$"#).last,
+              let w = num(m.groups[1]), let r = Int(m.groups[3]), r >= 1 else { return nil }
+        // "1 80 8": the first number is the set number, the load and reps come last.
+        return Lift(weight: toKg(w, unit: m.groups[2]), reps: r)
     }
 
     /// Gym boards: a header row of exercises, then one row per person with numbers under each column.
@@ -322,7 +364,7 @@ enum PRPhotoReader {
             let dataRows = rows[(i + 1)...].prefix(30)
             let user = userName?.folded ?? ""
             let multiplePeople = dataRows.filter { r in r.contains { $0.text.rangeOfCharacter(from: .decimalDigits) != nil } }.count > 1
-            for r in dataRows {
+            for (k, r) in dataRows.enumerated() {
                 let label = r.filter { $0.text.rangeOfCharacter(from: .decimalDigits) == nil }.map(\.text).joined(separator: " ")
                 let isUser = !user.isEmpty && label.folded.contains(user)
                 for t in r {
@@ -332,7 +374,7 @@ enum PRPhotoReader {
                           let col = headers.min(by: { abs($0.x - t.box.midX) < abs($1.x - t.box.midX) }) else { continue }
                     out.append(RecordDraft(exerciseID: col.def.id, rawText: (label.isEmpty ? "" : label + " · ") + col.def.name + " " + t.text,
                                            weight: lift.weight, reps: lift.reps, date: Date(),
-                                           include: !multiplePeople || isUser))
+                                           include: !multiplePeople || isUser, label: col.def.name, line: i + 1 + k))
                 }
             }
             if !out.isEmpty { return out }

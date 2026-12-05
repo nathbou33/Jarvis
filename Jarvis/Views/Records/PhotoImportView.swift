@@ -23,7 +23,10 @@ struct PhotoImportView: View {
     @Query private var profiles: [Profile]
 
     @State private var hasKey = Keychain.apiKey != nil
-    private var savable: [RecordDraft] { drafts.filter { $0.include && $0.exerciseID != nil && $0.reps > 0 } }
+    @State private var bestOnly = false
+    private var savable: [RecordDraft] {
+        drafts.filter { $0.include && $0.reps > 0 && ($0.exerciseID != nil || !$0.cleanLabel.isEmpty) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -49,12 +52,9 @@ struct PhotoImportView: View {
                     if !drafts.isEmpty { draftList }
                     if !busy && !rawLines.isEmpty {
                         DisclosureGroup(isExpanded: Binding(get: { showRaw || drafts.isEmpty }, set: { showRaw = $0 })) {
-                            Text(rawLines.prefix(40).joined(separator: "\n"))
-                                .font(.caption.monospaced()).foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .textSelection(.enabled)
+                            lineReview
                         } label: {
-                            HUDLabel(drafts.isEmpty ? "Texte lu, sans record reconnu" : "Texte lu (\(rawLines.count) lignes)", color: JarvisPalette.gold)
+                            HUDLabel(drafts.isEmpty ? "Texte lu, sans record reconnu" : "\(rawLines.count) lignes lues · \(ignoredCount) avec chiffres ignorées", color: JarvisPalette.gold)
                         }
                         .tint(JarvisPalette.gold)
                         .padding(14)
@@ -162,9 +162,8 @@ struct PhotoImportView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { showPaste = false } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Lire") {
-                        let lines = pasted.components(separatedBy: .newlines)
-                        rawLines = lines.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-                        drafts = PRPhotoReader.parse(lines)
+                        rawLines = pasted.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+                        drafts = PRPhotoReader.parse(rawLines)
                         source = .manual
                         image = nil
                         error = drafts.isEmpty ? "Aucun record reconnu dans ce texte." : nil
@@ -199,11 +198,33 @@ struct PhotoImportView: View {
         .opacity(hasKey ? 1 : 0.55)
     }
 
+    private var hasDuplicates: Bool {
+        let ids = drafts.compactMap { $0.exerciseID ?? ($0.cleanLabel.isEmpty ? nil : $0.customID) }
+        return Set(ids).count < ids.count
+    }
+
+    private var ignoredCount: Int {
+        let used = Set(drafts.compactMap(\.line))
+        return rawLines.indices.filter { !used.contains($0) && rawLines[$0].rangeOfCharacter(from: .decimalDigits) != nil }.count
+    }
+
+    private var unknownCount: Int { drafts.filter { $0.include && $0.exerciseID == nil }.count }
+
     private var draftList: some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionTitle(title: "\(drafts.count) record\(drafts.count > 1 ? "s" : "") trouvé\(drafts.count > 1 ? "s" : "")",
+            SectionTitle(title: "\(drafts.count) série\(drafts.count > 1 ? "s" : "") trouvée\(drafts.count > 1 ? "s" : "")",
                          trailing: source == .ai ? "Lu par l'IA" : source == .manual ? "Texte collé" : "Lu sur l'iPhone")
-            Text("Vérifie et corrige avant d'enregistrer.").font(.caption).foregroundStyle(.secondary)
+            Text("Vérifie et corrige avant d'enregistrer. Décoche ce que tu ne veux pas garder.").font(.caption).foregroundStyle(.secondary)
+            if unknownCount > 0 {
+                Label("\(unknownCount) exercice\(unknownCount > 1 ? "s" : "") inconnu\(unknownCount > 1 ? "s" : "") de Jarvis : ils seront enregistrés avec leur nom, ou touche le nom pour choisir l'exercice.",
+                      systemImage: "questionmark.circle")
+                    .font(.caption).foregroundStyle(JarvisPalette.gold)
+            }
+            if hasDuplicates {
+                Toggle("Seulement la meilleure série par exercice", isOn: $bestOnly)
+                    .tint(JarvisPalette.gold).font(.subheadline)
+                    .onChange(of: bestOnly) { applyBestOnly() }
+            }
             ForEach($drafts) { $d in
                 DraftRow(draft: $d) { pickingFor = d.id }
             }
@@ -281,10 +302,64 @@ struct PhotoImportView: View {
         }
     }
 
+    /// Keeps only the heaviest set (best estimated 1RM) of each exercise ticked.
+    private func applyBestOnly() {
+        let keep = Set(PRPhotoReader.bestPerExercise(drafts.map { d in
+            var c = d
+            if c.exerciseID == nil && !c.cleanLabel.isEmpty { c.exerciseID = d.customID }
+            return c
+        }).map(\.id))
+        for i in drafts.indices { drafts[i].include = bestOnly ? keep.contains(drafts[i].id) : true }
+    }
+
+    /// Every line read, with what Jarvis did with it. Ignored lines can be turned into a record.
+    private var lineReview: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(rawLines.enumerated()), id: \.offset) { i, line in
+                let used = drafts.contains { $0.line == i }
+                let exercise = used ? nil : ExerciseLibrary.match(line)
+                let hasDigits = line.rangeOfCharacter(from: .decimalDigits) != nil
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: used ? "checkmark.circle.fill" : exercise != nil ? "dumbbell.fill" : hasDigits ? "questionmark.circle" : "minus")
+                        .font(.caption)
+                        .foregroundStyle(used ? JarvisPalette.green : exercise != nil ? JarvisPalette.cyan : hasDigits ? JarvisPalette.gold : .secondary)
+                        .frame(width: 16)
+                    Text(line).font(.caption.monospaced()).foregroundStyle(used ? .white : .secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if !used && hasDigits {
+                        Button { addFromLine(i) } label: { Image(systemName: "plus.circle.fill").foregroundStyle(JarvisPalette.gold) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Créer un record avec cette ligne")
+                    }
+                }
+            }
+            Text("✓ record trouvé · haltère : nom d'exercice · ? : ligne avec des chiffres non comprise, touche + pour en faire un record.")
+                .font(.caption2).foregroundStyle(.secondary).padding(.top, 4)
+        }
+        .textSelection(.enabled)
+    }
+
+    private func addFromLine(_ i: Int) {
+        let line = rawLines[i]
+        // The exercise: on this line, else the closest line above that names one.
+        let above = rawLines[..<i].reversed().first { ExerciseLibrary.match($0) != nil }
+        let def = ExerciseLibrary.match(line) ?? above.flatMap(ExerciseLibrary.match)
+        let numbers = line.split(whereSeparator: { !$0.isNumber && $0 != "," && $0 != "." })
+            .compactMap { Double($0.replacingOccurrences(of: ",", with: ".")) }
+        let weight = numbers.max() ?? 0
+        let reps = numbers.filter { $0 != weight && $0 >= 1 && $0 <= 50 }.last.map { Int($0) } ?? 1
+        let label = line.split(whereSeparator: { $0.isNumber }).first.map(String.init) ?? line
+        drafts.append(RecordDraft(exerciseID: def?.id, rawText: line, weight: weight, reps: reps, date: Date(), label: label, line: i))
+        Haptic.tap()
+    }
+
     private func save() {
         for d in savable {
-            guard let id = d.exerciseID, let def = ExerciseLibrary.def(id) else { continue }
-            context.insert(PersonalRecord(exerciseID: id, exerciseName: def.name, weight: d.weight, reps: d.reps, date: d.date, source: source))
+            if let id = d.exerciseID, let def = ExerciseLibrary.def(id) {
+                context.insert(PersonalRecord(exerciseID: id, exerciseName: def.name, weight: d.weight, reps: d.reps, date: d.date, source: source))
+            } else {
+                context.insert(PersonalRecord(exerciseID: d.customID, exerciseName: d.cleanLabel, weight: d.weight, reps: d.reps, date: d.date, source: source))
+            }
         }
         try? context.save()
         Haptic.success()
@@ -308,7 +383,7 @@ private struct DraftRow: View {
             HStack(alignment: .top) {
                 Button(action: onPickExercise) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(def?.name ?? "Exercice à choisir").font(.headline)
+                        Text(def?.name ?? (draft.cleanLabel.isEmpty ? "Exercice à choisir" : "\(draft.cleanLabel) (exercice perso)")).font(.headline)
                             .foregroundStyle(def == nil ? JarvisPalette.gold : .white)
                         Text("« \(draft.rawText) »").font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }

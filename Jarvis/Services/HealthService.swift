@@ -11,7 +11,7 @@ final class HealthService {
 
     func requestAuthorization() async -> Bool {
         guard isAvailable else { return false }
-        let share: Set<HKSampleType> = [HKObjectType.workoutType(), HKQuantityType(.bodyMass)]
+        let share: Set<HKSampleType> = [HKObjectType.workoutType(), HKQuantityType(.bodyMass), HKQuantityType(.activeEnergyBurned)]
         let read: Set<HKObjectType> = [HKObjectType.workoutType(), HKQuantityType(.bodyMass), HKQuantityType(.heartRate)]
         do {
             try await store.requestAuthorization(toShare: share, read: read)
@@ -22,10 +22,10 @@ final class HealthService {
     }
 
     /// Saves a strength-training workout (used when no Apple Watch recorded it).
-    func saveWorkout(start: Date, end: Date) async {
+    func saveWorkout(start: Date, end: Date, cardioMachine: Equipment? = nil, kcal: Double = 0) async {
         guard isAvailable else { return }
         let config = HKWorkoutConfiguration()
-        config.activityType = .traditionalStrengthTraining
+        config.activityType = cardioMachine.map(Self.activityType) ?? .traditionalStrengthTraining
         config.locationType = .indoor
         let builder = HKWorkoutBuilder(healthStore: store, configuration: config, device: .local())
         do {
@@ -33,6 +33,11 @@ final class HealthService {
                 builder.beginCollection(withStart: start) { _, error in
                     if let error { c.resume(throwing: error) } else { c.resume() }
                 }
+            }
+            if kcal > 0 {
+                let sample = HKQuantitySample(type: HKQuantityType(.activeEnergyBurned),
+                                              quantity: HKQuantity(unit: .kilocalorie(), doubleValue: kcal), start: start, end: end)
+                try? await builder.addSamples([sample])
             }
             try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
                 builder.endCollection(withEnd: end) { _, error in
@@ -42,6 +47,18 @@ final class HealthService {
             builder.finishWorkout { _, _ in }
         } catch {
             // Health is optional: a refused permission must never block the app.
+        }
+    }
+
+    static func activityType(_ machine: Equipment) -> HKWorkoutActivityType {
+        switch machine {
+        case .treadmill: .running
+        case .uprightBike, .recumbentBike, .indoorCycle, .airBike: .cycling
+        case .elliptical: .elliptical
+        case .rower: .rowing
+        case .stairClimber: .stairClimbing
+        case .skiErg: .crossCountrySkiing
+        default: .mixedCardio
         }
     }
 

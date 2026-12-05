@@ -28,6 +28,8 @@ struct WorkoutPicker: View {
     @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
     @State private var preparing: WorkoutTemplate?
     @State private var joining = false
+    @State private var cardio = false
+    @AppStorage(Prefs.cardioModeKey) private var cardioMode = CardioMode.off.rawValue
 
     var body: some View {
         ScrollView {
@@ -66,6 +68,26 @@ struct WorkoutPicker: View {
                     }
                     .buttonStyle(.plain)
                 }
+                Button { cardio = true } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: "heart.circle.fill").font(.title2).foregroundStyle(JarvisPalette.red)
+                            .frame(width: 52, height: 52)
+                            .background(Circle().fill(JarvisPalette.red.opacity(0.12)))
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 6) {
+                                Text("Séance cardio").font(.headline).foregroundStyle(.white)
+                                if cardioMode == CardioMode.separate.rawValue { tag("Ton cardio", JarvisPalette.red) }
+                            }
+                            Text("Tapis, vélo, rameur, elliptique… endurance, fractionné ou HIIT guidé à la voix.")
+                                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").foregroundStyle(JarvisPalette.red)
+                    }
+                    .padding(16)
+                    .glass(cornerRadius: 20, tint: JarvisPalette.red)
+                }
+                .buttonStyle(.plain)
                 Button { joining = true } label: {
                     Label("Rejoindre la séance d'un ami", systemImage: "iphone.radiowaves.left.and.right").frame(maxWidth: .infinity)
                 }
@@ -82,6 +104,7 @@ struct WorkoutPicker: View {
         }
         .sheet(item: $preparing) { t in PrepareWorkoutView(template: t) }
         .sheet(isPresented: $joining) { CrewJoinView() }
+        .sheet(isPresented: $cardio) { CardioSessionSheet() }
     }
 
     private func tag(_ s: String, _ c: Color) -> some View {
@@ -117,13 +140,19 @@ struct ActiveWorkoutView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     header(w)
                     CrewLivePanel()
+                    ForEach(w.cardio.filter { $0.placement == .start }) { CardioCard(block: $0) }
                     ForEach(Array(w.exercises.enumerated()), id: \.element.id) { i, e in
                         ExerciseCard(index: i, exercise: e, crew: w.crew, equipment: equipment,
                                      onPercent: { percentFor = i },
                                      onSwap: { def in engine.swap(ex: i, to: def, sessions: sessions, records: records, friends: friends) })
                     }
-                    Button { showAdd = true } label: { Label("Ajouter un exercice", systemImage: "plus").frame(maxWidth: .infinity) }
-                        .buttonStyle(.neon(JarvisPalette.cyan, filled: false))
+                    ForEach(w.cardio.filter { $0.placement == .end }) { CardioCard(block: $0) }
+                    HStack(spacing: 10) {
+                        Button { showAdd = true } label: { Label("Exercice", systemImage: "plus").frame(maxWidth: .infinity) }
+                            .buttonStyle(.neon(JarvisPalette.cyan, filled: false))
+                        Button { addCardio() } label: { Label("Cardio", systemImage: "heart.fill").frame(maxWidth: .infinity) }
+                            .buttonStyle(.neon(JarvisPalette.red, filled: false))
+                    }
                     Button("Terminer et enregistrer") {
                         engine.finish(context: context, sessions: sessions, records: records, friends: friends, profile: profiles.first)
                     }
@@ -164,6 +193,13 @@ struct ActiveWorkoutView: View {
                 }
             }
         }
+    }
+
+    private func addCardio() {
+        let d = UserDefaults.standard
+        let wanted = Equipment(rawValue: d.string(forKey: Prefs.cardioMachineKey) ?? "") ?? .treadmill
+        let machine = equipment.contains(wanted) ? wanted : (CardioLibrary.machines.first { equipment.contains($0) } ?? wanted)
+        engine.addCardio(CardioLibrary.block(machine: machine, kind: .liss, minutes: d.object(forKey: Prefs.cardioMinutesKey) as? Int ?? 10, placement: .end))
     }
 
     private func header(_ w: ActiveWorkout) -> some View {
@@ -291,8 +327,13 @@ struct SummarySheet: View {
                 Text(summary.name).foregroundStyle(.secondary)
                 HStack(spacing: 12) {
                     StatTile(value: Fmt.clock(summary.duration), label: summary.targetMinutes.map { "Durée (objectif \($0) min)" } ?? "Durée")
-                    StatTile(value: "\(summary.sets)", label: "Séries", color: JarvisPalette.green)
-                    StatTile(value: "\(Int(summary.volume)) kg", label: "Soulevés", color: JarvisPalette.gold)
+                    if summary.sets > 0 {
+                        StatTile(value: "\(summary.sets)", label: "Séries", color: JarvisPalette.green)
+                        StatTile(value: "\(Int(summary.volume)) kg", label: "Soulevés", color: JarvisPalette.gold)
+                    }
+                    if summary.cardioMinutes > 0 {
+                        StatTile(value: "\(Int(summary.cardioMinutes.rounded())) min", label: "Cardio", color: JarvisPalette.red)
+                    }
                 }
                 Card(tint: level.color) {
                     HStack {

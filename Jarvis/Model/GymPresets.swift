@@ -10,21 +10,24 @@ struct GymPreset: Identifiable {
 
     static let fitnessPark = GymPreset(
         id: "fitnesspark", chain: "Fitness Park",
-        tagline: "Grand plateau musculation : racks, poids libres, poulies et machines guidées.",
+        tagline: "Grand plateau : racks, poids libres, poulies, machines guidées et chargées, abdos et cardio.",
         equipment: Set(Equipment.allCases)
     )
 
     static let basicFit = GymPreset(
         id: "basicfit", chain: "Basic-Fit",
-        tagline: "Machines guidées, Smith, poulies et haltères. Peu de racks selon les clubs.",
-        equipment: [.dumbbells, .flatBench, .inclineBench, .smithMachine, .ezBar, .barbell, .dualCable, .cableStation, .latPulldown, .seatedRow,
-                    .chestPressMachine, .pecDeck, .shoulderPressMachine, .pullUpBar, .dipStation, .legPress, .legExtension, .legCurl, .calfMachine, .abductorMachine, .bodyweight]
+        tagline: "Machines guidées, Smith, poulies, haltères et cardio. Peu de racks selon les clubs.",
+        equipment: [.dumbbells, .flatBench, .inclineBench, .declineBench, .smithMachine, .ezBar, .barbell, .kettlebells, .dualCable, .cableStation, .latPulldown, .seatedRow,
+                    .chestPressMachine, .pecDeck, .shoulderPressMachine, .rowMachine, .assistedMachine, .bicepsMachine, .tricepsMachine,
+                    .abCrunchMachine, .rotaryTorso, .kneeRaiseStation, .backExtension, .abWheel,
+                    .pullUpBar, .dipStation, .legPress, .seatedLegPress, .legExtension, .legCurl, .lyingLegCurl, .calfMachine, .abductorMachine, .gluteMachine,
+                    .treadmill, .uprightBike, .recumbentBike, .indoorCycle, .elliptical, .rower, .stairClimber, .bodyweight]
     )
 
     static let home = GymPreset(
         id: "home", chain: "Maison",
         tagline: "Haltères, banc, barre de traction.",
-        equipment: [.dumbbells, .flatBench, .inclineBench, .pullUpBar, .bodyweight]
+        equipment: [.dumbbells, .flatBench, .inclineBench, .pullUpBar, .kettlebells, .abWheel, .bodyweight]
     )
 
     static let custom = GymPreset(
@@ -38,16 +41,42 @@ struct GymPreset: Identifiable {
 
 /// Groups of equipment for the gym editor.
 enum EquipmentSection: String, CaseIterable, Identifiable {
-    case free = "Poids libres", cables = "Poulies", machinesUpper = "Machines haut du corps", bodyweight = "Poids du corps", legs = "Jambes"
+    case free = "Poids libres", cables = "Poulies", machinesUpper = "Machines haut du corps", core = "Abdos & lombaires",
+         bodyweight = "Poids du corps", legs = "Machines jambes & fessiers", cardio = "Cardio"
     var id: String { rawValue }
 
     var items: [Equipment] {
         switch self {
-        case .free: [.barbell, .dumbbells, .ezBar, .flatBench, .inclineBench, .squatRack, .smithMachine]
+        case .free: [.barbell, .dumbbells, .ezBar, .trapBar, .kettlebells, .flatBench, .inclineBench, .declineBench, .squatRack, .smithMachine, .landmine]
         case .cables: [.dualCable, .cableStation, .latPulldown, .seatedRow, .tBarRow]
-        case .machinesUpper: [.chestPressMachine, .inclinePressMachine, .pecDeck, .shoulderPressMachine, .lateralRaiseMachine, .bicepsMachine, .tricepsMachine, .preacherBench]
-        case .bodyweight: [.pullUpBar, .dipStation]
-        case .legs: [.legPress, .hackSquat, .legExtension, .legCurl, .calfMachine, .hipThrustMachine, .abductorMachine]
+        case .machinesUpper: [.chestPressMachine, .inclinePressMachine, .declinePressMachine, .pecDeck, .shoulderPressMachine, .lateralRaiseMachine,
+                              .rowMachine, .highRowMachine, .pulloverMachine, .assistedMachine, .bicepsMachine, .preacherBench, .tricepsMachine, .tricepsExtensionMachine]
+        case .core: [.abCrunchMachine, .rotaryTorso, .kneeRaiseStation, .backExtension, .lowerBackMachine, .abWheel]
+        case .bodyweight: [.pullUpBar, .dipStation, .suspensionTrainer]
+        case .legs: [.legPress, .seatedLegPress, .hackSquat, .legExtension, .legCurl, .lyingLegCurl, .calfMachine, .seatedCalf,
+                     .hipThrustMachine, .abductorMachine, .gluteMachine]
+        case .cardio: [.treadmill, .uprightBike, .recumbentBike, .indoorCycle, .elliptical, .rower, .stairClimber, .skiErg, .airBike]
         }
+    }
+}
+
+/// Gyms created before the bigger library get the new machines of their preset once.
+enum GymMigration {
+    private static let key = "jarvis.libraryVersion"
+    static let current = 2
+    static let addedInV2: Set<Equipment> = Set(Equipment.allCases).subtracting([
+        .barbell, .dumbbells, .flatBench, .inclineBench, .squatRack, .smithMachine, .ezBar, .dualCable, .cableStation, .latPulldown, .seatedRow, .tBarRow,
+        .chestPressMachine, .inclinePressMachine, .pecDeck, .shoulderPressMachine, .lateralRaiseMachine, .pullUpBar, .dipStation, .preacherBench,
+        .bicepsMachine, .tricepsMachine, .legPress, .hackSquat, .legExtension, .legCurl, .calfMachine, .hipThrustMachine, .abductorMachine, .bodyweight,
+    ])
+
+    @MainActor
+    static func run(_ gyms: [Gym]) {
+        guard UserDefaults.standard.integer(forKey: key) < current else { return }
+        for g in gyms {
+            let preset = GymPreset.all.first { $0.chain == g.chain } ?? GymPreset.fitnessPark
+            g.equipment = g.equipment.union(preset.equipment.intersection(addedInV2))
+        }
+        UserDefaults.standard.set(current, forKey: key)
     }
 }

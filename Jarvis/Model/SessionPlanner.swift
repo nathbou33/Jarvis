@@ -28,7 +28,7 @@ enum SessionPlanner {
     static func seconds(_ p: PlannedExercise, warmups: Int, people: Int = 1) -> Double {
         let n = Double(max(1, people))
         let reps = p.percent.map { Strength.prescribedReps(atPercent: $0) } ?? (p.repMin + p.repMax) / 2
-        let work = workSeconds(reps: reps)
+        let work = p.def?.timed == true ? 20 + Double(reps) : workSeconds(reps: reps)
         let round = max(work + Double(p.rest), n * work)
         let sets = Double(max(1, p.sets))
         let warm = Double(warmups) * max(n * 30 + warmupRest, 30 + warmupRest)
@@ -166,6 +166,23 @@ enum SessionPlanner {
         return out
     }
 
+    /// Abs to finish the workout: a machine or cable exercise and a bodyweight one, with what the gym has.
+    static func core(equipment: Set<Equipment>, excluding: Set<String>) -> [PlannedExercise] {
+        let available = Set(ExerciseLibrary.available(with: equipment).map(\.id))
+        let first = ["abCrunch", "cableCrunch", "kneeRaise", "hangingLegRaise", "declineCrunch", "abWheel", "crunch"]
+        let second = ["rotaryTorso", "woodchop", "kneeRaise", "hangingLegRaise", "plank", "pallofPress", "sidePlank"]
+        var out: [PlannedExercise] = []
+        var used = excluding
+        for list in [first, second] {
+            guard let id = list.first(where: { available.contains($0) && !used.contains($0) }), let d = ExerciseLibrary.def(id) else { continue }
+            used.insert(id)
+            out.append(d.timed
+                ? PlannedExercise(exerciseID: id, sets: 3, repMin: 30, repMax: 60, rest: 45)
+                : PlannedExercise(exerciseID: id, sets: 3, repMin: 12, repMax: 15, rest: 45))
+        }
+        return out
+    }
+
     // MARK: Live estimate
 
     /// Seconds left in a running workout (remaining sets, rests and changes of station).
@@ -182,6 +199,7 @@ enum SessionPlanner {
             total += rounds * max(work + Double(e.rest), people * work)
         }
         if let end = w.restEnd, end > Date() { total += end.timeIntervalSinceNow }
+        total += w.cardio.filter { !$0.done }.reduce(0) { $0 + $1.total - $1.elapsed() }
         return total + Double(max(0, pendingExercises - 1)) * transition
     }
 }

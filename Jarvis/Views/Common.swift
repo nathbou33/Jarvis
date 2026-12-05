@@ -45,7 +45,7 @@ struct ExercisePicker: View {
         let base = equipment.map(ExerciseLibrary.available(with:)) ?? ExerciseLibrary.all
         guard !search.isEmpty else { return base }
         let q = search.folded
-        return base.filter { $0.name.folded.contains(q) || $0.aliases.contains { $0.contains(q) } }
+        return base.filter { $0.name.folded.contains(q) || $0.fr.folded.contains(q) || $0.official.folded.contains(q) || $0.aliases.contains { $0.contains(q) } }
     }
 
     var body: some View {
@@ -62,7 +62,10 @@ struct ExercisePicker: View {
                                 } label: {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(e.name).foregroundStyle(.white)
-                                        Text(e.equipment.map(\.label).joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                                        if !e.subtitle.isEmpty {
+                                            Text(e.subtitle).font(.caption).foregroundStyle(JarvisPalette.cyan.opacity(0.8))
+                                        }
+                                        Text(e.equipment.map(\.label).joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary)
                                     }
                                 }
                             }

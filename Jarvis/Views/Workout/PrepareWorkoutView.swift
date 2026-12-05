@@ -37,6 +37,23 @@ struct PrepareWorkoutView: View {
     @State private var selectedFriends: Set<UUID> = []
     @State private var showFriends = false
     @State private var inviting: String?
+    @AppStorage(Prefs.absKey) private var abs = true
+    @State private var cardioOn: Bool
+    @State private var cardioMachine: Equipment
+    @State private var cardioKind: CardioKind
+    @State private var cardioMinutes: Int
+    @State private var cardioPlacement: CardioPlacement
+
+    init(template: WorkoutTemplate) {
+        self.template = template
+        let d = UserDefaults.standard
+        let placement = CardioPlacement(rawValue: d.string(forKey: Prefs.cardioPlacementKey) ?? "") ?? .end
+        _cardioOn = State(initialValue: CardioMode(rawValue: d.string(forKey: Prefs.cardioModeKey) ?? "") == .inSession)
+        _cardioMachine = State(initialValue: Equipment(rawValue: d.string(forKey: Prefs.cardioMachineKey) ?? "") ?? .treadmill)
+        _cardioKind = State(initialValue: CardioKind(rawValue: d.string(forKey: Prefs.cardioProtocolKey) ?? "") ?? (placement == .start ? .warmup : .liss))
+        _cardioMinutes = State(initialValue: d.object(forKey: Prefs.cardioMinutesKey) as? Int ?? 10)
+        _cardioPlacement = State(initialValue: placement)
+    }
     private let link = CrewLink.shared
 
     private let presets = [30, 45, 60, 75, 90, 120]
@@ -48,9 +65,27 @@ struct PrepareWorkoutView: View {
 
     private var people: Int { mode == .samePhone ? 1 + selectedFriends.count : 1 }
 
+    private var hasCore: Bool { template.exercises.contains { $0.def?.muscle.isCore == true } }
+
+    private var cardioMachines: [Equipment] { CardioLibrary.machines.filter { equipment.contains($0) } }
+
+    private var cardioBlock: CardioBlock? {
+        guard cardioOn else { return nil }
+        let machine = cardioMachines.contains(cardioMachine) ? cardioMachine : (cardioMachines.first ?? cardioMachine)
+        let kind = CardioLibrary.kinds(for: machine).contains(cardioKind) ? cardioKind : .liss
+        return CardioLibrary.block(machine: machine, kind: kind, minutes: cardioMinutes, placement: cardioPlacement)
+    }
+
     private var plan: SessionPlanner.Plan {
-        SessionPlanner.fit(template.exercises, minutes: minutes, equipment: equipment,
-                           priorities: profiles.first?.priorityGroups ?? [], warmups: warmups, people: people)
+        var base = template.exercises
+        if abs && !hasCore {
+            base += SessionPlanner.core(equipment: equipment, excluding: Set(base.map(\.exerciseID)))
+        }
+        let strengthMinutes = max(10, minutes - (cardioOn ? cardioMinutes : 0))
+        var p = SessionPlanner.fit(base, minutes: strengthMinutes, equipment: equipment,
+                                   priorities: profiles.first?.priorityGroups ?? [], warmups: warmups, people: people)
+        if cardioOn { p.minutes += cardioMinutes }
+        return p
     }
 
     var body: some View {
@@ -59,6 +94,7 @@ struct PrepareWorkoutView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     header
                     durationPicker
+                    cardioPicker
                     crewPicker
                     planList
                 }
@@ -120,7 +156,41 @@ struct PrepareWorkoutView: View {
                 }
             }
             Toggle("Séries d'échauffement auto", isOn: $warmups).tint(JarvisPalette.cyan).font(.subheadline)
+            if !hasCore {
+                Toggle("Abdos en fin de séance", isOn: $abs).tint(JarvisPalette.cyan).font(.subheadline)
+            }
         }
+    }
+
+    private var cardioPicker: some View {
+        Card(tint: JarvisPalette.red) {
+            Toggle(isOn: $cardioOn.animation()) {
+                HUDLabel("Cardio dans la séance", color: JarvisPalette.red)
+            }
+            .tint(JarvisPalette.red)
+            if cardioOn {
+                if cardioMachines.isEmpty {
+                    Text("Aucune machine cardio cochée dans ta salle (Réglages › Ma salle).").font(.caption).foregroundStyle(.secondary)
+                }
+                Picker("Machine", selection: $cardioMachine) {
+                    ForEach(cardioMachines.isEmpty ? CardioLibrary.machines : cardioMachines, id: \.self) { m in
+                        Label(CardioLibrary.name(m), systemImage: m.symbol).tag(m)
+                    }
+                }
+                Picker("Programme", selection: $cardioKind) {
+                    ForEach(CardioLibrary.kinds(for: cardioMachine)) { k in Label(k.label, systemImage: k.symbol).tag(k) }
+                }
+                Stepper(value: $cardioMinutes, in: 5...60, step: 5) {
+                    Text("Durée : \(cardioMinutes) min").font(.subheadline)
+                }
+                Picker("Moment", selection: $cardioPlacement) {
+                    ForEach(CardioPlacement.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Text(cardioKind.detail).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .font(.subheadline)
     }
 
     private var crewPicker: some View {
@@ -199,6 +269,10 @@ struct PrepareWorkoutView: View {
                 Label("Retiré pour tenir \(minutes) min : \(p.removed.joined(separator: ", "))", systemImage: "minus.circle")
                     .font(.caption).foregroundStyle(JarvisPalette.gold)
             }
+            if let c = cardioBlock {
+                Label("\(c.placement == .start ? "Début" : "Fin") : \(c.minutes) min de \(CardioLibrary.name(c.machine).lowercased()) · \(c.kind.label)", systemImage: c.machine.symbol)
+                    .font(.caption.weight(.semibold)).foregroundStyle(JarvisPalette.red)
+            }
             ForEach(p.notes, id: \.self) { n in
                 Label(n, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
             }
@@ -258,7 +332,7 @@ struct PrepareWorkoutView: View {
         let chosen = mode == .samePhone ? friends.filter { selectedFriends.contains($0.id) } : []
         engine.start(name: template.name, templateID: template.id, isOptional: template.isOptional, plan: plan.exercises,
                      targetMinutes: minutes, friends: chosen, sessions: sessions, records: records, profile: profiles.first,
-                     remotePartners: remote)
+                     remotePartners: remote, cardio: cardioBlock.map { [$0] } ?? [])
         if remote.isEmpty && mode != .twoPhones { link.stop() }
         dismiss()
     }

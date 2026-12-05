@@ -90,7 +90,7 @@ struct ClaudeClient {
     /// Reads every personal record on a photo. `ocrText` is what the iPhone already read, to help with small print.
     func extractRecords(jpeg: Data, ocrText: String = "") async throws -> [AIRecord] {
         let ids = ExerciseLibrary.all.map(\.id) + ["unknown"]
-        let catalog = ExerciseLibrary.all.map { "\($0.id): \($0.name)" }.joined(separator: "\n")
+        let catalog = ExerciseLibrary.all.map { "\($0.id): \($0.name) (\($0.fr))" }.joined(separator: "\n")
         let schema: [String: Any] = [
             "type": "object",
             "properties": [

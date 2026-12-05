@@ -10,6 +10,11 @@ struct ExerciseCard: View {
     @Environment(WorkoutEngine.self) private var engine
     @State private var showCue = false
     @State private var showSwap = false
+    @State private var showBusy = false
+    @State private var showMachine = false
+    private let store = MachineStore.shared
+
+    private var def: ExerciseDef? { ExerciseLibrary.def(exercise.exerciseID) }
 
     private var isGroup: Bool { crew.count > 1 }
 
@@ -30,9 +35,12 @@ struct ExerciseCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(exercise.name).font(.title3.weight(.bold)).fontWidth(.expanded).foregroundStyle(.white)
+                    Text(def?.name ?? exercise.name).font(.title3.weight(.bold)).fontWidth(.expanded).foregroundStyle(.white)
+                    if let sub = def?.subtitle, !sub.isEmpty {
+                        Text(sub).font(.caption.weight(.semibold)).foregroundStyle(JarvisPalette.cyan.opacity(0.85))
+                    }
                     let work = exercise.sets.filter { !$0.isWarmup }.count
-                    Text("\(work) × \(exercise.repMin)-\(exercise.repMax) reps · repos \(Fmt.clock(TimeInterval(exercise.rest)))")
+                    Text("\(work) × \(exercise.repMin)-\(exercise.repMax) \(def?.timed == true ? "s" : "reps") · repos \(Fmt.clock(TimeInterval(exercise.rest)))")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -41,7 +49,9 @@ struct ExerciseCard: View {
                 }
                 Menu {
                     Button { onPercent() } label: { Label("Générer en % du 1RM", systemImage: "percent") }
+                    Button { showBusy = true } label: { Label("Machine occupée", systemImage: "person.crop.circle.badge.clock") }
                     Button { showSwap = true } label: { Label("Remplacer l'exercice", systemImage: "arrow.triangle.2.circlepath") }
+                    Button { showMachine = true } label: { Label("Nom & réglages de la machine", systemImage: "slider.horizontal.below.rectangle") }
                     Button { showCue.toggle() } label: { Label("Conseil technique", systemImage: "lightbulb") }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).foregroundStyle(JarvisPalette.cyan)
@@ -50,6 +60,18 @@ struct ExerciseCard: View {
                 .accessibilityLabel("Options de l'exercice")
             }
 
+            if let note = store.notes[exercise.exerciseID] {
+                Button { showMachine = true } label: {
+                    Label(note, systemImage: "slider.horizontal.below.rectangle")
+                        .font(.caption.weight(.semibold)).foregroundStyle(JarvisPalette.green)
+                        .multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.plain)
+            }
+            if def?.assisted == true {
+                Label("Machine assistée : la charge t'aide, baisse-la pour progresser.", systemImage: "arrow.down.circle")
+                    .font(.caption).foregroundStyle(JarvisPalette.gold)
+            }
             if showCue {
                 Label(exercise.cue, systemImage: "lightbulb.fill").font(.caption).foregroundStyle(JarvisPalette.gold)
             }
@@ -105,13 +127,20 @@ struct ExerciseCard: View {
         .sheet(isPresented: $showSwap) {
             ExercisePicker(equipment: equipment, title: "Remplacer") { onSwap($0) }
         }
+        .sheet(isPresented: $showBusy) {
+            BusyMachineSheet(exerciseID: exercise.exerciseID, equipment: equipment) { onSwap($0) }
+                .presentationDetents([.medium, .large])
+        }
+        .sheet(isPresented: $showMachine) {
+            MachineSheet(exerciseID: exercise.exerciseID)
+        }
     }
 
     private var header: some View {
         HStack {
             Text("Série").frame(width: 38, alignment: .leading)
             Text("kg").frame(maxWidth: .infinity)
-            Text("Reps").frame(maxWidth: .infinity)
+            Text(def?.timed == true ? "Sec" : "Reps").frame(maxWidth: .infinity)
             Text("").frame(width: 52)
         }
         .font(.caption2.weight(.semibold))

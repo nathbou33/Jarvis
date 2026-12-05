@@ -23,11 +23,11 @@ final class WatchWorkoutManager: NSObject, HKWorkoutSessionDelegate, HKLiveWorko
         store.requestAuthorization(toShare: share, read: read) { _, _ in }
     }
 
-    func start(configuration: HKWorkoutConfiguration? = nil) {
+    func start(configuration: HKWorkoutConfiguration? = nil, cardio: Bool = false) {
         guard session == nil, HKHealthStore.isHealthDataAvailable() else { return }
         let config = configuration ?? {
             let c = HKWorkoutConfiguration()
-            c.activityType = .traditionalStrengthTraining
+            c.activityType = cardio ? .mixedCardio : .traditionalStrengthTraining
             c.locationType = .indoor
             return c
         }()

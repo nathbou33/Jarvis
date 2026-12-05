@@ -23,36 +23,37 @@ enum Brain {
 
     static let split: [DaySpec] = [
         DaySpec(name: "Séance A", subtitle: "Pecs · Épaules · Triceps", symbol: "bolt.fill", optional: false, slots: [
-            Slot(candidates: ["bench", "chestPress", "dbBench", "smithIncline"], sets: 4, repMin: 6, repMax: 8, rest: 150),
+            Slot(candidates: ["bench", "chestPress", "dbBench", "smithBench", "smithIncline"], sets: 4, repMin: 6, repMax: 8, rest: 150),
             Slot(candidates: ["dbIncline", "inclineBench", "inclinePressMachine", "smithIncline"], sets: 3, repMin: 8, repMax: 10, rest: 120),
             Slot(candidates: ["dbShoulderPress", "shoulderPressMachine", "ohp"], sets: 3, repMin: 8, repMax: 10, rest: 120),
-            Slot(candidates: ["cableFly", "pecDeck", "dbBench"], sets: 3, repMin: 12, repMax: 15, rest: 75),
+            Slot(candidates: ["cableFly", "pecDeck", "lowCableFly", "dbFly"], sets: 3, repMin: 12, repMax: 15, rest: 75),
             Slot(candidates: ["lateralRaise", "cableLateral", "lateralMachine"], sets: 4, repMin: 12, repMax: 15, rest: 60),
-            Slot(candidates: ["ropePushdown", "overheadCable", "skullCrusher", "tricepsMachine", "dips"], sets: 3, repMin: 10, repMax: 12, rest: 75),
+            Slot(candidates: ["ropePushdown", "overheadCable", "tricepsExtensionMachine", "skullCrusher", "tricepsMachine", "barPushdown", "dips"], sets: 3, repMin: 10, repMax: 12, rest: 75),
         ]),
         DaySpec(name: "Séance B", subtitle: "Dos · Biceps · Arrière d'épaule", symbol: "shield.lefthalf.filled", optional: false, slots: [
-            Slot(candidates: ["pullUp", "latPulldown"], sets: 4, repMin: 6, repMax: 10, rest: 150),
-            Slot(candidates: ["barbellRow", "tBarRow", "dbRow", "seatedRow"], sets: 4, repMin: 8, repMax: 10, rest: 120),
-            Slot(candidates: ["seatedRow", "dbRow", "closeGripPulldown"], sets: 3, repMin: 10, repMax: 12, rest: 90),
+            Slot(candidates: ["pullUp", "latPulldown", "assistedPullUp"], sets: 4, repMin: 6, repMax: 10, rest: 150),
+            Slot(candidates: ["barbellRow", "tBarRow", "rowMachine", "chestSupportedRow", "dbRow", "seatedRow"], sets: 4, repMin: 8, repMax: 10, rest: 120),
+            Slot(candidates: ["seatedRow", "highRow", "rowMachine", "dbRow", "closeGripPulldown"], sets: 3, repMin: 10, repMax: 12, rest: 90),
             Slot(candidates: ["facePull", "reversePecDeck", "dbRearDelt"], sets: 3, repMin: 12, repMax: 15, rest: 60),
-            Slot(candidates: ["ezCurl", "cableCurl", "bicepsMachine", "hammerCurl"], sets: 3, repMin: 8, repMax: 10, rest: 90),
+            Slot(candidates: ["ezCurl", "barbellCurl", "cableCurl", "bicepsMachine", "dbCurl", "hammerCurl"], sets: 3, repMin: 8, repMax: 10, rest: 90),
             Slot(candidates: ["hammerCurl", "inclineCurl", "preacherCurl", "cableCurl"], sets: 3, repMin: 10, repMax: 12, rest: 75),
         ]),
         DaySpec(name: "Séance C", subtitle: "Haut du corps · Focus épaules & bras", symbol: "sparkles", optional: false, slots: [
             Slot(candidates: ["inclineBench", "smithIncline", "dbIncline", "inclinePressMachine"], sets: 4, repMin: 6, repMax: 8, rest: 150),
-            Slot(candidates: ["closeGripPulldown", "latPulldown", "pullUp", "seatedRow"], sets: 3, repMin: 8, repMax: 10, rest: 120),
+            Slot(candidates: ["closeGripPulldown", "highRow", "latPulldown", "pullUp", "seatedRow"], sets: 3, repMin: 8, repMax: 10, rest: 120),
             Slot(candidates: ["ohp", "shoulderPressMachine", "dbShoulderPress"], sets: 3, repMin: 6, repMax: 8, rest: 150),
             Slot(candidates: ["cableLateral", "lateralMachine", "lateralRaise"], sets: 3, repMin: 12, repMax: 15, rest: 60),
             Slot(candidates: ["reversePecDeck", "dbRearDelt", "facePull"], sets: 3, repMin: 12, repMax: 15, rest: 60),
-            Slot(candidates: ["dips", "closeGripBench", "tricepsMachine", "overheadCable"], sets: 3, repMin: 8, repMax: 12, rest: 90),
+            Slot(candidates: ["dips", "closeGripBench", "tricepsMachine", "assistedDip", "overheadCable"], sets: 3, repMin: 8, repMax: 12, rest: 90),
             Slot(candidates: ["inclineCurl", "preacherCurl", "hammerCurl", "cableCurl"], sets: 3, repMin: 10, repMax: 12, rest: 75),
         ]),
-        DaySpec(name: "Jambes", subtitle: "Optionnelle · Quadriceps · Ischios · Mollets", symbol: "figure.step.training", optional: true, slots: [
-            Slot(candidates: ["squat", "hackSquat", "legPress"], sets: 4, repMin: 6, repMax: 8, rest: 180),
-            Slot(candidates: ["legPress", "hackSquat", "bulgarian"], sets: 3, repMin: 10, repMax: 12, rest: 120),
-            Slot(candidates: ["rdl", "legCurl"], sets: 3, repMin: 8, repMax: 10, rest: 120),
-            Slot(candidates: ["legCurl", "legExtension"], sets: 3, repMin: 10, repMax: 12, rest: 75),
-            Slot(candidates: ["calfRaise"], sets: 4, repMin: 12, repMax: 15, rest: 60),
+        DaySpec(name: "Jambes", subtitle: "Optionnelle · Quadriceps · Ischios · Fessiers · Mollets", symbol: "figure.step.training", optional: true, slots: [
+            Slot(candidates: ["squat", "hackSquat", "legPress", "smithSquat", "seatedLegPress"], sets: 4, repMin: 6, repMax: 8, rest: 180),
+            Slot(candidates: ["legPress", "seatedLegPress", "hackSquat", "bulgarian", "lunges"], sets: 3, repMin: 10, repMax: 12, rest: 120),
+            Slot(candidates: ["rdl", "dbRdl", "lyingLegCurl", "legCurl"], sets: 3, repMin: 8, repMax: 10, rest: 120),
+            Slot(candidates: ["legCurl", "lyingLegCurl", "legExtension"], sets: 3, repMin: 10, repMax: 12, rest: 75),
+            Slot(candidates: ["hipThrust", "barbellHipThrust", "hipAbduction", "gluteKickback"], sets: 3, repMin: 10, repMax: 12, rest: 90),
+            Slot(candidates: ["calfRaise", "seatedCalf", "legPressCalf", "smithCalf"], sets: 4, repMin: 12, repMax: 15, rest: 60),
         ]),
     ]
 
@@ -188,6 +189,17 @@ enum Brain {
         let minReps = work.map(\.reps).min() ?? 0
 
         if work.count >= p.sets && work.allSatisfy({ $0.reps >= p.repMax }) {
+            if p.def?.assisted == true {
+                let w = max(0, Strength.round(top - inc, to: inc))
+                return Advice(kind: .up, weight: w, reps: Array(repeating: p.repMin, count: p.sets),
+                              text: "Toutes tes séries à \(p.repMax) reps : baisse l'assistance à \(Fmt.kg(w)) (−\(Fmt.kg(inc))).", last: last)
+            }
+            if inc <= 0 {
+                let r = p.repMax + 2
+                return Advice(kind: .up, weight: top, reps: Array(repeating: r, count: p.sets),
+                              text: p.def?.timed == true ? "Objectif atteint : tiens \(r) s de plus par série, ou ajoute une charge."
+                                                       : "Toutes tes séries à \(p.repMax) reps : vise \(r) reps, ou ajoute du lest.", last: last)
+            }
             let w = Strength.round(top + inc, to: inc < 1 ? 0.25 : 0.5)
             return Advice(kind: .up, weight: w, reps: Array(repeating: p.repMin, count: p.sets),
                           text: "Toutes tes séries à \(p.repMax) reps : passe à \(Fmt.kg(w)) (+\(Fmt.kg(inc))) et repars à \(p.repMin) reps.", last: last)
@@ -195,7 +207,7 @@ enum Brain {
         if minReps < p.repMin {
             if h.count > 1, let prevTop = h[1].sets.map(\.weight).max(), prevTop == top,
                (h[1].sets.filter { $0.weight == top }.map(\.reps).min() ?? 99) < p.repMin, top > 0 {
-                let w = max(0, Strength.round(top * 0.9, to: inc))
+                let w = p.def?.assisted == true ? Strength.round(top + inc, to: inc) : max(0, Strength.round(top * 0.9, to: inc))
                 return Advice(kind: .down, weight: w, reps: Array(repeating: p.repMax, count: p.sets),
                               text: "Deux séances sous \(p.repMin) reps à \(Fmt.kg(top)) : redescends à \(Fmt.kg(w)) pour repartir plus fort.", last: last)
             }

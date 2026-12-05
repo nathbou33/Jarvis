@@ -165,6 +165,8 @@ enum RecordSource: String, CaseIterable {
     var partners: [String] = []
     /// Duration the user asked for, in minutes.
     var targetMinutes: Int?
+    /// Cardio blocks done during the workout (or the whole cardio session).
+    var cardioData: Data = Data()
 
     init(date: Date, end: Date, templateID: UUID?, name: String, isOptional: Bool, entries: [LoggedExercise]) {
         self.date = date
@@ -184,6 +186,13 @@ enum RecordSource: String, CaseIterable {
         get { JSON.decode([CrewLog].self, crewData) ?? [] }
         set { crewData = JSON.encode(newValue) }
     }
+
+    var cardio: [LoggedCardio] {
+        get { JSON.decode([LoggedCardio].self, cardioData) ?? [] }
+        set { cardioData = JSON.encode(newValue) }
+    }
+    var cardioMinutes: Double { cardio.reduce(0) { $0 + $1.seconds } / 60 }
+    var isCardioOnly: Bool { entries.isEmpty && !cardio.isEmpty }
 
     var volume: Double { entries.reduce(0) { $0 + $1.volume } }
     var setCount: Int { entries.reduce(0) { $0 + $1.sets.count } }
@@ -248,6 +257,13 @@ struct CrewLog: Codable, Hashable {
     var friendID: UUID
     var name: String
     var entries: [LoggedExercise]
+    var cardio: [LoggedCardio] {
+        get { JSON.decode([LoggedCardio].self, cardioData) ?? [] }
+        set { cardioData = JSON.encode(newValue) }
+    }
+    var cardioMinutes: Double { cardio.reduce(0) { $0 + $1.seconds } / 60 }
+    var isCardioOnly: Bool { entries.isEmpty && !cardio.isEmpty }
+
     var volume: Double { entries.reduce(0) { $0 + $1.volume } }
     var setCount: Int { entries.reduce(0) { $0 + $1.sets.count } }
 }

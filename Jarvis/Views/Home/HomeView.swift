@@ -37,6 +37,7 @@ struct HomeView: View {
                     levelCard
                     stats
                     quickActions
+                    RecoveryMapCard(sessions: sessions, compact: true)
                     nutritionCard
                     lastRecord
                     bodyCard

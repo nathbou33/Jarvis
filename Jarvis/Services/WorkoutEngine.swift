@@ -75,6 +75,11 @@ struct ActiveWorkout: Codable {
     var restStart: Date?
     var restEnd: Date?
     var restLabel: String = ""
+    /// Cardio blocks (start / end of the workout, or the whole session).
+    var cardio: [CardioBlock] = []
+
+    var isCardioOnly: Bool { exercises.isEmpty && !cardio.isEmpty }
+    var runningCardio: CardioBlock? { cardio.first { $0.isRunning } }
 
     var allSets: Int { exercises.reduce(0) { $0 + $1.setCount } }
     var doneSets: Int { exercises.reduce(0) { $0 + $1.doneCount } }
@@ -122,6 +127,7 @@ struct WorkoutSummary: Identifiable {
     let prs: [PR]
     let scores: [Score]
     let xp: Int
+    var cardioMinutes: Double = 0
 }
 
 // MARK: - Engine
@@ -136,6 +142,11 @@ final class WorkoutEngine {
 
     @ObservationIgnored private var activity: Activity<WorkoutActivityAttributes>?
     @ObservationIgnored private let storeKey = "jarvis.activeWorkout.v2"
+    @ObservationIgnored private var cardioTicker: Task<Void, Never>?
+    /// The database, so the Watch can start and finish a workout while the iPhone stays in the pocket.
+    @ObservationIgnored var container: ModelContainer?
+    /// The app's engine, for Siri and Shortcuts.
+    static weak var current: WorkoutEngine?
 
     init() {
         if let data = UserDefaults.standard.data(forKey: storeKey),
@@ -143,7 +154,8 @@ final class WorkoutEngine {
             active = saved
             activity = Activity<WorkoutActivityAttributes>.activities.first
         }
-        PhoneConnectivity.shared.onAction = { [weak self] action in self?.handle(action) }
+        Self.current = self
+        PhoneConnectivity.shared.onCommand = { [weak self] c in self?.handle(c) }
         PhoneConnectivity.shared.onHeartRate = { [weak self] bpm in self?.heartRate = bpm }
         PhoneConnectivity.shared.activate()
     }
@@ -153,7 +165,7 @@ final class WorkoutEngine {
     /// Starts a workout from a plan already fitted to the chosen duration.
     func start(name: String, templateID: UUID?, isOptional: Bool, plan: [PlannedExercise], targetMinutes: Int?,
                friends: [Friend], sessions: [WorkoutSession], records: [PersonalRecord], profile: Profile?,
-               remotePartners: [String] = []) {
+               remotePartners: [String] = [], cardio: [CardioBlock] = []) {
         let me = CrewMember.me(profile?.name ?? "")
         let crew = [me] + friends.enumerated().map { i, f in CrewMember(id: f.id, name: f.name, colorIndex: f.colorIndex == 0 ? i + 1 : f.colorIndex, isMe: false) }
         let warm = Prefs.warmups
@@ -168,15 +180,19 @@ final class WorkoutEngine {
                                   isBarbell: p.def?.isBarbell ?? false, increment: p.def?.increment ?? 2.5, percent: p.percent, lanes: lanes)
         }
         commit(ActiveWorkout(templateID: templateID, name: name, isOptional: isOptional, start: .now, exercises: exercises,
-                             crew: crew, targetMinutes: targetMinutes, remotePartners: remotePartners))
+                             crew: crew, targetMinutes: targetMinutes, remotePartners: remotePartners, cardio: cardio))
         summary = nil
         message = nil
         requestNotifications()
         startActivity()
         if profile?.healthEnabled == true { HealthService.shared.startWatchApp() }
         sync()
-        if let first = active?.next, let w = active {
-            VoiceCoach.shared.say("C'est parti. \(w.name). On commence par \(describe(first, in: w)).")
+        if let w = active {
+            if let c = w.cardio.first(where: { $0.placement == .start }) ?? (w.exercises.isEmpty ? w.cardio.first : nil) {
+                VoiceCoach.shared.say("C'est parti. On commence par \(c.minutes) minutes de \(CardioLibrary.name(c.machine).lowercased()), \(c.kind.label.lowercased()). Lance le chrono quand tu es prêt.")
+            } else if let first = w.next {
+                VoiceCoach.shared.say("C'est parti. \(w.name). On commence par \(describe(first, in: w)).")
+            }
         }
     }
 
@@ -209,6 +225,8 @@ final class WorkoutEngine {
         commit(nil)
         clearRestNotification()
         VoiceCoach.shared.cancelTimers()
+        VoiceCoach.shared.cancelCardio()
+        cardioTicker?.cancel()
         endActivity()
         sync()
     }
@@ -227,8 +245,15 @@ final class WorkoutEngine {
         }
         guard let me = w.crew.first else { return nil }
         let entries = logged(me.id)
-        guard !entries.isEmpty else {
-            message = "Coche au moins une de tes séries avant de terminer."
+        let bodyWeight = (try? context.fetch(FetchDescriptor<BodyEntry>(sortBy: [SortDescriptor(\.date, order: .reverse)])))?.first { $0.weight != nil }?.weight
+        let cardioLogs: [LoggedCardio] = w.cardio.compactMap { c in
+            let t = c.elapsed()
+            guard c.done || t >= 60 else { return nil }
+            return LoggedCardio(machine: c.machine.rawValue, kind: c.kind.rawValue, seconds: t, distance: c.distance,
+                                kcal: c.kcal ?? CardioLibrary.kcal(c.kind, seconds: t, bodyWeight: bodyWeight))
+        }
+        guard !entries.isEmpty || !cardioLogs.isEmpty else {
+            message = w.isCardioOnly ? "Lance le chrono du cardio avant de terminer." : "Coche au moins une de tes séries avant de terminer."
             return nil
         }
         var prs: [WorkoutSummary.PR] = []
@@ -266,17 +291,20 @@ final class WorkoutEngine {
         session.crew = crewLogs
         session.partners = crewLogs.map(\.name) + w.remotePartners
         session.targetMinutes = w.targetMinutes
+        session.cardio = cardioLogs
         context.insert(session)
         try? context.save()
 
         let xp = Gamification.xp(for: session, prs: prs.filter { $0.who == me.name }.count)
         let s = WorkoutSummary(name: w.name, date: w.start, duration: session.duration, targetMinutes: w.targetMinutes,
                                sets: session.setCount, volume: session.volume, prs: prs,
-                               scores: scores.sorted { $0.volume > $1.volume }, xp: xp)
+                               scores: scores.sorted { $0.volume > $1.volume }, xp: xp, cardioMinutes: session.cardioMinutes)
         summary = s
         if profile?.healthEnabled == true && !PhoneConnectivity.shared.watchWorkoutRunning {
             let start = w.start, end = session.end
-            Task { await HealthService.shared.saveWorkout(start: start, end: end) }
+            let machine = w.isCardioOnly ? w.cardio.first?.machine : nil
+            let kcal = cardioLogs.reduce(0) { $0 + ($1.kcal ?? 0) }
+            Task { await HealthService.shared.saveWorkout(start: start, end: end, cardioMachine: machine, kcal: kcal) }
         }
         if CrewLink.shared.isConnected {
             CrewLink.shared.broadcast(status(of: w, finished: true, prs: prs.filter { $0.who == me.name }.count))
@@ -287,6 +315,8 @@ final class WorkoutEngine {
         heartRate = nil
         clearRestNotification()
         VoiceCoach.shared.cancelTimers()
+        VoiceCoach.shared.cancelCardio()
+        cardioTicker?.cancel()
         VoiceCoach.shared.say(prs.isEmpty ? "Séance terminée. Bien joué." : "Séance terminée. \(prs.count) nouveau\(prs.count > 1 ? "x" : "") record\(prs.count > 1 ? "s" : "") !")
         endActivity()
         sync()
@@ -448,6 +478,108 @@ final class WorkoutEngine {
         sync()
     }
 
+    // MARK: Cardio
+
+    private func cardioIndex(_ id: UUID) -> Int? { active?.cardio.firstIndex { $0.id == id } }
+
+    /// Starts or resumes the chrono of a cardio block; announces each phase.
+    func startCardio(_ id: UUID) {
+        guard var w = active, let i = cardioIndex(id) else { return }
+        for k in w.cardio.indices where k != i && w.cardio[k].isRunning { pauseCardio(w.cardio[k].id); w = active ?? w }
+        w.cardio[i].startedAt = .now
+        w.cardio[i].done = false
+        commit(w)
+        scheduleCardioCues(w.cardio[i])
+        tickCardio()
+        let b = w.cardio[i]
+        if let p = b.phase() { VoiceCoach.shared.say("\(p.phase.label). \(p.phase.target).") }
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        updateActivity()
+        sync()
+    }
+
+    func pauseCardio(_ id: UUID) {
+        guard var w = active, let i = cardioIndex(id), let started = w.cardio[i].startedAt else { return }
+        w.cardio[i].banked += Date().timeIntervalSince(started)
+        w.cardio[i].startedAt = nil
+        commit(w)
+        VoiceCoach.shared.cancelCardio()
+        cardioTicker?.cancel()
+        updateActivity()
+        sync()
+    }
+
+    func finishCardio(_ id: UUID, distance: Double? = nil, kcal: Double? = nil) {
+        guard var w = active, let i = cardioIndex(id) else { return }
+        if let started = w.cardio[i].startedAt { w.cardio[i].banked += Date().timeIntervalSince(started) }
+        w.cardio[i].startedAt = nil
+        w.cardio[i].done = true
+        if let distance { w.cardio[i].distance = distance }
+        if let kcal { w.cardio[i].kcal = kcal }
+        commit(w)
+        VoiceCoach.shared.cancelCardio()
+        cardioTicker?.cancel()
+        if let n = w.next {
+            VoiceCoach.shared.say("Cardio terminé. Ensuite : \(describe(n, in: w)).")
+        } else {
+            VoiceCoach.shared.say("Cardio terminé. Bravo !")
+        }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        updateActivity()
+        sync()
+    }
+
+    func setCardioDetails(_ id: UUID, distance: Double?, kcal: Double?) {
+        guard var w = active, let i = cardioIndex(id) else { return }
+        w.cardio[i].distance = distance
+        w.cardio[i].kcal = kcal
+        commit(w)
+    }
+
+    func addCardio(_ block: CardioBlock) {
+        guard var w = active else { return }
+        w.cardio.append(block)
+        commit(w)
+        sync()
+    }
+
+    func removeCardio(_ id: UUID) {
+        guard var w = active, let i = cardioIndex(id) else { return }
+        if w.cardio[i].isRunning { VoiceCoach.shared.cancelCardio() }
+        w.cardio.remove(at: i)
+        commit(w)
+        updateActivity()
+        sync()
+    }
+
+    /// Refreshes the lock screen and the Watch at each phase change.
+    private func tickCardio() {
+        cardioTicker?.cancel()
+        cardioTicker = Task { [weak self] in
+            while let c = self?.active?.runningCardio, let p = c.phase() {
+                try? await Task.sleep(for: .seconds(p.left + 0.3))
+                if Task.isCancelled { return }
+                self?.updateActivity()
+                self?.sync()
+            }
+        }
+    }
+
+    private func scheduleCardioCues(_ b: CardioBlock) {
+        guard let started = b.startedAt else { return }
+        var cues: [(at: Date, text: String)] = []
+        var t = -b.banked
+        for (i, p) in b.phases.enumerated() {
+            if i > 0 {
+                cues.append((at: started.addingTimeInterval(t), text: p.hard ? "\(p.label) ! \(p.target)." : "\(p.label). \(p.target)."))
+                if b.phases[i].hard && t - 3 > 0 { cues.append((at: started.addingTimeInterval(t - 3), text: "Trois, deux, un.")) }
+            }
+            t += Double(p.seconds)
+        }
+        cues.append((at: started.addingTimeInterval(t), text: "Cardio terminé ! Valide le bloc."))
+        VoiceCoach.shared.schedule(cues)
+    }
+
     // MARK: Rest timer
 
     func addRest(_ seconds: TimeInterval) {
@@ -475,14 +607,123 @@ final class WorkoutEngine {
 
     // MARK: Watch
 
-    private func handle(_ action: WatchAction) {
-        switch action {
+    private func handle(_ c: WatchCommand) {
+        switch c.action {
         case .completeSet:
-            if let n = active?.myNext { toggle(ex: n.ex, lane: 0, set: n.set) }
+            guard let w = active else { return }
+            if let ex = c.ex, let set = c.set, valid(w, ex, 0, set), !w.exercises[ex].lanes[0].sets[set].done {
+                if let weight = c.weight { setWeight(weight, ex: ex, set: set) }
+                if let reps = c.reps { setReps(reps, ex: ex, set: set) }
+                toggle(ex: ex, set: set)
+            } else if let n = w.myNext {
+                toggle(ex: n.ex, set: n.set)
+            }
         case .skipRest: skipRest()
         case .addRest: addRest(30)
-        case .finishWorkout: break // finishing needs the database: done from the phone.
+        case .addSet:
+            if let n = active?.myNext { addSet(ex: n.ex) }
+        case .cardioToggle:
+            guard let id = c.id.flatMap(UUID.init(uuidString:)), let b = active?.cardio.first(where: { $0.id == id }) else { return }
+            if b.isRunning { pauseCardio(id) } else { startCardio(id) }
+        case .cardioFinish:
+            if let id = c.id.flatMap(UUID.init(uuidString:)) { finishCardio(id) }
+        case .finishWorkout:
+            finishFromWatch()
+        case .startWorkout:
+            quickStart(templateID: c.id.flatMap(UUID.init(uuidString:)), minutes: c.minutes)
+        case .startCardio:
+            startCardioFromWatch(minutes: c.minutes)
+        case .requestState:
+            sync()
+            if let container { Self.sendWatchHome(context: container.mainContext) }
         }
+    }
+
+    // MARK: Watch: start and finish without touching the iPhone
+
+    private struct Library {
+        var profile: Profile?
+        var sessions: [WorkoutSession]
+        var records: [PersonalRecord]
+        var friends: [Friend]
+        var templates: [WorkoutTemplate]
+        var equipment: Set<Equipment>
+    }
+
+    private func library() -> Library? {
+        guard let ctx = container?.mainContext else { return nil }
+        let profile = (try? ctx.fetch(FetchDescriptor<Profile>()))?.first
+        let gyms = (try? ctx.fetch(FetchDescriptor<Gym>())) ?? []
+        let gym = gyms.first { $0.id == profile?.activeGymID } ?? gyms.first
+        return Library(profile: profile,
+                       sessions: (try? ctx.fetch(FetchDescriptor<WorkoutSession>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? [],
+                       records: (try? ctx.fetch(FetchDescriptor<PersonalRecord>())) ?? [],
+                       friends: (try? ctx.fetch(FetchDescriptor<Friend>())) ?? [],
+                       templates: (try? ctx.fetch(FetchDescriptor<WorkoutTemplate>(sortBy: [SortDescriptor(\.order)]))) ?? [],
+                       equipment: gym?.equipment ?? Set(Equipment.allCases))
+    }
+
+    /// Same plan as the "Prepare" screen with the saved settings: duration, warm-ups, abs, cardio.
+    /// Starts a workout from the Watch or Siri. Returns its name.
+    @discardableResult
+    func quickStart(templateID: UUID?, minutes: Int?) -> String? {
+        guard active == nil, let lib = library() else { return nil }
+        guard let template = lib.templates.first(where: { $0.id == templateID }) ?? Brain.nextTemplate(lib.templates, sessions: lib.sessions) else { return nil }
+        let total = minutes ?? Prefs.minutes
+        var base = template.exercises
+        if Prefs.abs && !base.contains(where: { $0.def?.muscle.isCore == true }) {
+            base += SessionPlanner.core(equipment: lib.equipment, excluding: Set(base.map(\.exerciseID)))
+        }
+        let cardio = CardioLibrary.preferredBlock(equipment: lib.equipment)
+        let plan = SessionPlanner.fit(base, minutes: max(10, total - (cardio?.minutes ?? 0)), equipment: lib.equipment,
+                                      priorities: lib.profile?.priorityGroups ?? [], warmups: Prefs.warmups)
+        start(name: template.name, templateID: template.id, isOptional: template.isOptional, plan: plan.exercises, targetMinutes: total,
+              friends: [], sessions: lib.sessions, records: lib.records, profile: lib.profile, cardio: cardio.map { [$0] } ?? [])
+        return template.name
+    }
+
+    private func startCardioFromWatch(minutes: Int?) {
+        guard active == nil, let lib = library() else { return }
+        let machines = CardioLibrary.machines.filter { lib.equipment.contains($0) }
+        let wanted = Equipment(rawValue: UserDefaults.standard.string(forKey: Prefs.cardioMachineKey) ?? "") ?? .treadmill
+        let machine = machines.contains(wanted) ? wanted : (machines.first ?? wanted)
+        let m = minutes ?? 30
+        let block = CardioLibrary.block(machine: machine, kind: .liss, minutes: m, placement: .start)
+        start(name: "Cardio · \(CardioLibrary.name(machine))", templateID: nil, isOptional: true, plan: [], targetMinutes: m,
+              friends: [], sessions: lib.sessions, records: lib.records, profile: lib.profile, cardio: [block])
+    }
+
+    private func finishFromWatch() {
+        guard active != nil, let lib = library(), let ctx = container?.mainContext else { return }
+        let selected = active?.crew.dropFirst().map(\.id) ?? []
+        finish(context: ctx, sessions: lib.sessions, records: lib.records, friends: lib.friends.filter { selected.contains($0.id) }, profile: lib.profile)
+        try? ctx.save()
+        Self.sendWatchHome(context: ctx)
+    }
+
+    /// Home screen of the Watch: week progress, programme, last record.
+    static func sendWatchHome(context: ModelContext) {
+        let sessions = (try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []
+        let templates = (try? context.fetch(FetchDescriptor<WorkoutTemplate>(sortBy: [SortDescriptor(\.order)]))) ?? []
+        let records = (try? context.fetch(FetchDescriptor<PersonalRecord>())) ?? []
+        let target = (try? context.fetch(FetchDescriptor<Profile>()))?.first?.weeklyTarget ?? 3
+        sendWatchHome(sessions: sessions, templates: templates, records: records, target: target)
+    }
+
+    static func sendWatchHome(sessions: [WorkoutSession], templates: [WorkoutTemplate], records: [PersonalRecord], target: Int) {
+        let next = Brain.nextTemplate(templates, sessions: sessions)
+        let pr = records.max(by: { $0.date < $1.date })
+        let machine = Equipment(rawValue: UserDefaults.standard.string(forKey: Prefs.cardioMachineKey) ?? "") ?? .treadmill
+        PhoneConnectivity.shared.send(home: WatchHome(
+            done: Brain.mainSessions(inWeekOf: .now, sessions: sessions).count, target: target,
+            streakWeeks: Brain.streak(sessions: sessions, target: target),
+            lastPR: pr.map { "\($0.exerciseName) \(Fmt.kg($0.weight)) × \($0.reps)" } ?? "",
+            minutes: Prefs.minutes,
+            templates: templates.map { t in
+                WatchHome.Template(id: t.id.uuidString, name: t.name, subtitle: t.subtitle, symbol: t.symbol,
+                                   exercises: t.exercises.count, isNext: t.id == next?.id)
+            },
+            cardioMachine: CardioLibrary.name(machine), updated: .now))
     }
 
     private func status(of w: ActiveWorkout, finished: Bool = false, prs: Int = 0) -> CrewStatus {
@@ -500,14 +741,53 @@ final class WorkoutEngine {
             return
         }
         if CrewLink.shared.isConnected { CrewLink.shared.broadcast(status(of: w)) }
+        PhoneConnectivity.shared.send(watchState(w))
+    }
+
+    private func watchState(_ w: ActiveWorkout) -> WatchWorkoutState {
         let n = w.myNext
         let e = n.map { w.exercises[$0.ex] }
         let s = n.flatMap { e?.sets[$0.set] }
-        PhoneConnectivity.shared.send(WatchWorkoutState(
-            active: true, workoutName: w.name, exerciseName: e?.name ?? "Séance terminée",
-            setNumber: (n?.set ?? 0) + 1, totalSets: e?.sets.count ?? 0,
+        let def = e.flatMap { ExerciseLibrary.def($0.exerciseID) }
+        let work = e?.sets.filter { !$0.isWarmup } ?? []
+        let setNumber: Int = {
+            guard let n, let e, !e.sets[n.set].isWarmup else { return (n?.set ?? 0) + 1 }
+            return e.sets[...n.set].filter { !$0.isWarmup }.count
+        }()
+        var plan: [WatchUpcoming] = []
+        func cardioLine(_ c: CardioBlock) -> WatchUpcoming {
+            WatchUpcoming(name: CardioLibrary.name(c.machine), detail: "\(c.minutes) min · \(c.kind.label)", done: c.done, current: c.isRunning, cardio: true)
+        }
+        plan += w.cardio.filter { $0.placement == .start }.map(cardioLine)
+        for (i, x) in w.exercises.enumerated() {
+            let sets = x.sets.filter { !$0.isWarmup }
+            let top = sets.compactMap(\.weight).max() ?? 0
+            plan.append(WatchUpcoming(name: x.name, detail: "\(sets.filter(\.done).count)/\(sets.count) × \(x.repMin)-\(x.repMax) · \(Fmt.kg(top))",
+                                      done: x.sets.allSatisfy(\.done), current: i == n?.ex))
+        }
+        plan += w.cardio.filter { $0.placement == .end }.map(cardioLine)
+
+        // Cardio on the Watch: the running block, the warm-up block before the first set, or the finisher at the end.
+        let shown = w.runningCardio
+            ?? (w.doneSets == 0 ? w.cardio.first { !$0.done && $0.placement == .start } : nil)
+            ?? (n == nil ? w.cardio.first { !$0.done } : nil)
+        let cardio = shown.map { c in
+            WatchCardio(id: c.id.uuidString, machine: CardioLibrary.name(c.machine), symbol: c.machine.symbol, program: c.kind.label,
+                        phases: c.phases.map { WatchPhase(label: $0.label, seconds: $0.seconds, target: $0.target, hard: $0.hard) },
+                        startedAt: c.startedAt, banked: c.banked)
+        }
+
+        return WatchWorkoutState(
+            active: true, workoutName: w.name, exerciseName: e?.name ?? (w.isCardioOnly ? "Cardio" : "Séance terminée"),
+            setNumber: setNumber, totalSets: work.count,
             weight: s?.weight ?? 0, reps: s?.reps ?? s?.targetReps ?? 0,
-            restEnd: w.isResting ? w.restEnd : nil, doneSets: w.doneSets, allSets: w.allSets))
+            restEnd: w.isResting ? w.restEnd : nil, doneSets: w.doneSets, allSets: w.allSets,
+            workoutStart: w.start, exIndex: n?.ex ?? -1, setIndex: n?.set ?? -1,
+            isWarmup: s?.isWarmup ?? false, isTimed: def?.timed ?? false, increment: e?.increment ?? 2.5,
+            restStart: w.isResting ? w.restStart : nil,
+            advice: e?.adviceText ?? "", cue: e?.cue ?? "", lastText: e?.lastText ?? "",
+            machineNote: e.flatMap { MachineStore.shared.notes[$0.exerciseID] } ?? "",
+            volume: w.myVolume, upcoming: plan, cardio: cardio)
     }
 
     // MARK: Persistence
@@ -556,6 +836,12 @@ final class WorkoutEngine {
 
     private func activityState() -> WorkoutActivityAttributes.ContentState? {
         guard let w = active else { return nil }
+        if let c = w.runningCardio, let p = c.phase() {
+            let end = Date().addingTimeInterval(p.left)
+            return .init(restStart: end.addingTimeInterval(-Double(p.phase.seconds)), restEnd: end,
+                         exercise: CardioLibrary.name(c.machine), setLabel: p.phase.label, target: p.phase.target,
+                         doneSets: w.doneSets, allSets: w.allSets)
+        }
         let n = w.next
         let e = n.map { w.exercises[$0.ex] }
         let s = n.map { w.exercises[$0.ex].lanes[$0.lane].sets[$0.set] }
@@ -607,6 +893,7 @@ final class WorkoutEngine {
                     lastPR: pr.map { "\($0.exerciseName) \(Fmt.kg($0.weight)) × \($0.reps)" } ?? "Aucun record",
                     updated: .now).save()
         WidgetCenter.shared.reloadAllTimelines()
+        sendWatchHome(sessions: sessions, templates: templates, records: records, target: target)
     }
 }
 

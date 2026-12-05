@@ -10,6 +10,7 @@ enum Gamification {
     static func xp(for s: WorkoutSession, prs: Int) -> Int {
         var xp = 60 + s.setCount * 4 + Int(s.volume / 1000 * 6) + prs * 40
         if !s.partners.isEmpty { xp += 30 }
+        xp += Int(s.cardioMinutes * 2)
         if let t = s.targetMinutes, abs(s.duration / 60 - Double(t)) <= 10 { xp += 20 }
         return xp
     }

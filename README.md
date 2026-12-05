@@ -18,13 +18,28 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 - **Séances guidées** : programme A / B / C (pecs-épaules-triceps, dos-biceps, focus épaules & bras) + séance jambes optionnelle, généré selon le matériel de **ta salle**.
 - **Charges calculées automatiquement** : double progression (reps puis charge), conseils « monte / garde / redescends » à chaque exercice, poids de la dernière fois.
 - **Séries à 65 %** (ou tout autre %) du 1RM : Jarvis calcule la charge, le nombre de reps et de séries, arrondit aux disques et montre le chargement de la barre.
-- **Records (PR)** : saisie manuelle, **texte collé** ou **photo** (capture d'une autre app comme Strong ou Hevy, tableau ou écran de la salle, carnet). La lecture sur l'iPhone reconstruit les lignes et les colonnes des tableaux, comprend `100 kg × 5`, `3x8 @ 80`, `80kg 3x8`, `5 reps à 100`, `1RM 120`, les noms anglais et les livres ; si elle n'est pas sûre et qu'une clé est enregistrée, l'**IA Claude** prend le relais automatiquement. 1RM estimé, table des charges pour 1 à 15 reps, courbe d'évolution.
+- **Records (PR)** : **toutes les séries lues sont gardées** (option « seulement la meilleure »), les exercices inconnus sont enregistrés avec leur nom, et chaque ligne lue est listée avec ce que Jarvis en a fait (+ pour transformer une ligne ignorée en record). Saisie manuelle, **texte collé** ou **photo** (capture d'une autre app comme Strong ou Hevy, tableau ou écran de la salle, carnet). La lecture sur l'iPhone reconstruit les lignes et les colonnes des tableaux, comprend `100 kg × 5`, `3x8 @ 80`, `80kg 3x8`, `5 reps à 100`, `1RM 120`, les noms anglais et les livres ; si elle n'est pas sûre et qu'une clé est enregistrée, l'**IA Claude** prend le relais automatiquement. 1RM estimé, table des charges pour 1 à 15 reps, courbe d'évolution.
 - **Minuteur de repos** sur l'écran verrouillé et dans la Dynamic Island (Live Activity) + notification à la fin du repos.
-- **Apple Watch** : série en cours, bouton « Série faite », repos avec vibration, fréquence cardiaque et calories enregistrées dans Santé.
+- **Apple Watch** (l'iPhone peut rester dans le sac) :
+  - accueil : semaine en cours, série de semaines, prochaine séance, tout le programme, dernier record ;
+  - **lancer une séance depuis la montre** (durée choisie avec la Digital Crown) ou une séance cardio ;
+  - série en cours : touche le poids ou les reps puis **tourne la couronne pour corriger**, « Valider » ;
+  - repos en anneau, +30 s / passer, vibration 10 s avant la fin et à la fin ;
+  - **cardio par phases** (fractionné, HIIT…) : réglage machine à mettre, compte à rebours, vibration à chaque changement ;
+  - plan complet de la séance, conseil de Jarvis, tes réglages de machine, dernière fois ;
+  - fréquence cardiaque, calories, durée, volume, et **« Terminer » enregistre la séance** (records, Santé, widget).
 - **Widgets** : écran d'accueil (petit / moyen) et écran verrouillé : séances de la semaine, prochaine séance, dernier record.
 - **Progrès** : volume par semaine, courbe de force par exercice, séries par muscle (zone 10-20), historique détaillé, export CSV.
 - **Corps & photos** : poids (synchronisé avec Santé), mensurations, photos avec comparateur avant / après.
 - **Coach Jarvis (IA)** : chat qui connaît ton programme, ta salle, tes records et tes dernières séances.
+- **Analyses de Jarvis sans clé ni internet** : bilan de la semaine, dernière séance comparée à la précédente, plateaux détectés, muscles oubliés ou trop chargés, protéines conseillées.
+- **Carte de récupération musculaire** : pour chaque muscle, récupère / presque prêt / prêt / oublié, selon tes dernières séances.
+- **Cardio** : dans chaque séance (échauffement ou finisher), en séance à part, ou désactivé. 9 machines (tapis, elliptique, vélos, rameur, stair climber, SkiErg, air bike), 7 programmes (zone 2, fractionné, HIIT, Tabata, pyramide, marche inclinée…), réglages à mettre sur la machine, voix à chaque phase, calories estimées.
+- **Abdos automatiques** en fin de séance (réglable), avec les machines à abdos (Abdominal Crunch, Rotary Torso, chaise romaine…).
+- **115 exercices aux noms des fabricants** (Chest Press, Lat Pulldown, Pec Fly / Rear Delt, Hack Squat, Hip Thrust…) avec le nom français en dessous. Tu peux **renommer chaque machine** comme dans ta salle, noter **tes réglages** (siège, dossier…) et **scanner les machines** de ta salle en photo.
+- **« Machine occupée »** : une alternative pour le même muscle avec un autre matériel, en un geste.
+- **Rappels d'entraînement** : jours et heure au choix, avec le nom de la prochaine séance (pas de rappel si tu t'es déjà entraîné).
+- **Siri / Raccourcis** : « Lance ma séance Jarvis » démarre la prochaine séance.
 - **Plusieurs salles** : Fitness Park, Basic-Fit, maison ou salle perso ; tu coches les machines, Jarvis ne propose que ce qui est faisable.
 
 ## Installer sur ton iPhone (et ta Watch)
@@ -45,7 +60,9 @@ Il faut un Mac avec **Xcode 16 ou plus récent** (le projet utilise les dossiers
 
 ## Activer l'IA (coach + lecture IA des photos)
 
-1. Crée un compte sur [console.anthropic.com](https://console.anthropic.com), ajoute un moyen de paiement et crée une **clé API**.
+Le chat IA est **optionnel** : il n'est pas inclus dans un abonnement Claude (claude.ai), c'est un service séparé facturé à l'usage.
+
+1. Crée un compte sur [console.anthropic.com](https://console.anthropic.com), ajoute un moyen de paiement et quelques euros de crédit (5 € suffisent pour des centaines de questions), puis *API Keys* › **Create Key**.
 2. Dans Jarvis : ⚙︎ Réglages › *Jarvis IA (Claude)* › colle la clé › Enregistrer.
 
 La clé est stockée **chiffrée dans le trousseau** de l'iPhone, jamais dans le code ni dans un fichier, et n'est envoyée qu'à Anthropic. L'usage est facturé à la requête (quelques centimes par question ou par photo). Sans clé, tout le reste de l'app fonctionne (lecture des photos sur l'iPhone comprise).

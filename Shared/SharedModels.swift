@@ -57,6 +57,60 @@ struct WeekSummary: Codable, Equatable {
     }
 }
 
+/// One line of the workout plan shown on the Watch.
+struct WatchUpcoming: Codable, Equatable, Hashable {
+    var name: String
+    var detail: String
+    var done: Bool
+    var current: Bool
+    var cardio: Bool = false
+}
+
+/// A phase of a cardio block, as the Watch shows it.
+struct WatchPhase: Codable, Equatable, Hashable {
+    var label: String
+    var seconds: Int
+    var target: String
+    var hard: Bool
+}
+
+/// The cardio block the Watch shows; it computes the current phase itself from `startedAt` and `banked`.
+struct WatchCardio: Codable, Equatable {
+    var id: String
+    var machine: String
+    var symbol: String
+    var program: String
+    var phases: [WatchPhase]
+    var startedAt: Date?
+    var banked: Double
+
+    var total: Double { Double(phases.reduce(0) { $0 + $1.seconds }) }
+    var running: Bool { startedAt != nil }
+
+    func elapsed(at date: Date) -> Double { min(total, banked + (startedAt.map { date.timeIntervalSince($0) } ?? 0)) }
+
+    func phase(at date: Date) -> (index: Int, phase: WatchPhase, left: Double)? {
+        var t = elapsed(at: date)
+        for (i, p) in phases.enumerated() {
+            if t < Double(p.seconds) { return (i, p, Double(p.seconds) - t) }
+            t -= Double(p.seconds)
+        }
+        return nil
+    }
+
+    /// Times at which a new phase begins (for wrist taps).
+    func boundaries() -> [(date: Date, phase: WatchPhase)] {
+        guard let startedAt else { return [] }
+        var t = -banked
+        var out: [(date: Date, phase: WatchPhase)] = []
+        for (i, p) in phases.enumerated() {
+            if i > 0 && t > 0 { out.append((startedAt.addingTimeInterval(t), p)) }
+            t += Double(p.seconds)
+        }
+        return out
+    }
+}
+
 /// State the iPhone sends to the Watch during a workout (WatchConnectivity application context).
 struct WatchWorkoutState: Codable, Equatable {
     var active: Bool
@@ -69,20 +123,32 @@ struct WatchWorkoutState: Codable, Equatable {
     var restEnd: Date?
     var doneSets: Int
     var allSets: Int
+    var workoutStart: Date?
+    /// Position of the set shown, sent back with "set done" so edits from the crown land on the right set.
+    var exIndex: Int = -1
+    var setIndex: Int = -1
+    var isWarmup = false
+    var isTimed = false
+    var increment: Double = 2.5
+    var restStart: Date?
+    var advice = ""
+    var cue = ""
+    var lastText = ""
+    var machineNote = ""
+    var volume: Double = 0
+    var upcoming: [WatchUpcoming] = []
+    var cardio: WatchCardio?
 
-    static let idle = WatchWorkoutState(active: false, workoutName: "", exerciseName: "", setNumber: 0, totalSets: 0, weight: 0, reps: 0, restEnd: nil, doneSets: 0, allSets: 0)
+    static let idle = WatchWorkoutState(active: false, workoutName: "", exerciseName: "", setNumber: 0, totalSets: 0, weight: 0, reps: 0,
+                                        restEnd: nil, doneSets: 0, allSets: 0)
 
     var dictionary: [String: Any] {
         guard let data = try? JSONEncoder().encode(self) else { return [:] }
         return ["state": data]
     }
+}
 
-    init(active: Bool, workoutName: String, exerciseName: String, setNumber: Int, totalSets: Int, weight: Double, reps: Int, restEnd: Date?, doneSets: Int, allSets: Int) {
-        self.active = active; self.workoutName = workoutName; self.exerciseName = exerciseName
-        self.setNumber = setNumber; self.totalSets = totalSets; self.weight = weight; self.reps = reps
-        self.restEnd = restEnd; self.doneSets = doneSets; self.allSets = allSets
-    }
-
+extension WatchWorkoutState {
     init?(dictionary: [String: Any]) {
         guard let data = dictionary["state"] as? Data,
               let s = try? JSONDecoder().decode(WatchWorkoutState.self, from: data) else { return nil }
@@ -90,10 +156,78 @@ struct WatchWorkoutState: Codable, Equatable {
     }
 }
 
+/// What the Watch shows between workouts: the week, the programme, the last record.
+struct WatchHome: Codable, Equatable {
+    struct Template: Codable, Equatable, Hashable, Identifiable {
+        var id: String
+        var name: String
+        var subtitle: String
+        var symbol: String
+        var exercises: Int
+        var isNext: Bool
+    }
+    var done: Int
+    var target: Int
+    var streakWeeks: Int
+    var lastPR: String
+    var minutes: Int
+    var templates: [Template]
+    var cardioMachine: String
+    var updated: Date
+
+    var dictionary: [String: Any] {
+        guard let data = try? JSONEncoder().encode(self) else { return [:] }
+        return ["home": data]
+    }
+
+    init(done: Int, target: Int, streakWeeks: Int, lastPR: String, minutes: Int, templates: [Template], cardioMachine: String, updated: Date) {
+        self.done = done; self.target = target; self.streakWeeks = streakWeeks; self.lastPR = lastPR
+        self.minutes = minutes; self.templates = templates; self.cardioMachine = cardioMachine; self.updated = updated
+    }
+
+    init?(dictionary: [String: Any]) {
+        guard let data = dictionary["home"] as? Data,
+              let h = try? JSONDecoder().decode(WatchHome.self, from: data) else { return nil }
+        self = h
+    }
+}
+
 /// Actions the Watch sends to the iPhone.
 enum WatchAction: String {
-    case completeSet, skipRest, addRest, finishWorkout
+    case completeSet, skipRest, addRest, finishWorkout, addSet, startWorkout, startCardio, cardioToggle, cardioFinish, requestState
     static let key = "action"
+}
+
+/// An action with its details (edited weight and reps, chosen template…).
+struct WatchCommand: Sendable {
+    var action: WatchAction
+    var weight: Double?
+    var reps: Int?
+    var ex: Int?
+    var set: Int?
+    var id: String?
+    var minutes: Int?
+
+    init(_ action: WatchAction, weight: Double? = nil, reps: Int? = nil, ex: Int? = nil, set: Int? = nil, id: String? = nil, minutes: Int? = nil) {
+        self.action = action; self.weight = weight; self.reps = reps; self.ex = ex; self.set = set; self.id = id; self.minutes = minutes
+    }
+
+    init?(dictionary d: [String: Any]) {
+        guard let raw = d[WatchAction.key] as? String, let a = WatchAction(rawValue: raw) else { return nil }
+        self.init(a, weight: d["weight"] as? Double, reps: d["reps"] as? Int, ex: d["ex"] as? Int, set: d["set"] as? Int,
+                  id: d["id"] as? String, minutes: d["minutes"] as? Int)
+    }
+
+    var dictionary: [String: Any] {
+        var d: [String: Any] = [WatchAction.key: action.rawValue]
+        if let weight { d["weight"] = weight }
+        if let reps { d["reps"] = reps }
+        if let ex { d["ex"] = ex }
+        if let set { d["set"] = set }
+        if let id { d["id"] = id }
+        if let minutes { d["minutes"] = minutes }
+        return d
+    }
 }
 
 /// Weight formatting shared everywhere: "62,5 kg", "PDC" for bodyweight.

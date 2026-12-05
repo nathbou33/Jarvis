@@ -39,8 +39,10 @@ struct CoachView: View {
                         LazyVStack(alignment: .leading, spacing: 14) {
                             header
                             if !hasKey {
+                                offlineSection
                                 keyPrompt
                             } else if messages.isEmpty {
+                                offlineSection
                                 suggestionList
                             }
                             ForEach(messages) { m in
@@ -95,10 +97,20 @@ struct CoachView: View {
         }
     }
 
+    /// Analyses computed on the phone: no key, no internet.
+    private var offlineSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HUDLabel("Analyses de Jarvis · sans clé, sans internet")
+            InsightsList(insights: OfflineCoach.insights(sessions: sessions, records: records, templates: templates, profile: profiles.first,
+                                                         bodyWeight: bodyEntries.first { $0.weight != nil }?.weight))
+            RecoveryMapCard(sessions: sessions)
+        }
+    }
+
     private var keyPrompt: some View {
         Card(tint: JarvisPalette.gold) {
-            HUDLabel("Clé API requise", color: JarvisPalette.gold)
-            Text("Le coach utilise Claude d'Anthropic. Crée une clé sur console.anthropic.com puis colle-la dans les réglages. Elle reste chiffrée dans le trousseau de ton iPhone.")
+            HUDLabel("Discuter avec Jarvis (optionnel)", color: JarvisPalette.gold)
+            Text("Tout le reste de l'app marche sans clé. Pour poser tes propres questions, le chat utilise Claude d'Anthropic : crée un compte sur console.anthropic.com, ajoute quelques euros de crédit, crée une clé API (« Create Key ») et colle-la dans les réglages. Compte environ 1 à 3 centimes par question. Elle reste chiffrée dans le trousseau de ton iPhone.")
                 .font(.subheadline).foregroundStyle(.white.opacity(0.9))
             Button("Ouvrir les réglages") { showSettings = true }.buttonStyle(.neon(JarvisPalette.gold))
         }
