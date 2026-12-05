@@ -257,12 +257,6 @@ struct CrewLog: Codable, Hashable {
     var friendID: UUID
     var name: String
     var entries: [LoggedExercise]
-    var cardio: [LoggedCardio] {
-        get { JSON.decode([LoggedCardio].self, cardioData) ?? [] }
-        set { cardioData = JSON.encode(newValue) }
-    }
-    var cardioMinutes: Double { cardio.reduce(0) { $0 + $1.seconds } / 60 }
-    var isCardioOnly: Bool { entries.isEmpty && !cardio.isEmpty }
 
     var volume: Double { entries.reduce(0) { $0 + $1.volume } }
     var setCount: Int { entries.reduce(0) { $0 + $1.sets.count } }
