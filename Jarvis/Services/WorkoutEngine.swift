@@ -310,7 +310,6 @@ final class WorkoutEngine {
             CrewLink.shared.broadcast(status(of: w, finished: true, prs: prs.filter { $0.who == me.name }.count))
             CrewLink.shared.announce("\(me.name) a terminé sa séance avec \(Int(myVolume)) kilos soulevés.")
         }
-        PhoneConnectivity.shared.send(action: .finishWorkout)
         commit(nil)
         heartRate = nil
         clearRestNotification()
