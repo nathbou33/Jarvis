@@ -60,12 +60,19 @@ struct ExercisePicker: View {
                                     onPick(e)
                                     dismiss()
                                 } label: {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(e.name).foregroundStyle(.white)
-                                        if !e.subtitle.isEmpty {
-                                            Text(e.subtitle).font(.caption).foregroundStyle(JarvisPalette.cyan.opacity(0.8))
+                                    HStack(spacing: 12) {
+                                        if let pattern = ExerciseDemos.pattern(for: e.id) {
+                                            ExerciseDemoView(pattern: pattern, phase: 1)
+                                                .frame(width: 52)
+                                                .background(JarvisPalette.ink, in: RoundedRectangle(cornerRadius: 8))
                                         }
-                                        Text(e.equipment.map(\.label).joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(e.name).foregroundStyle(.white)
+                                            if !e.subtitle.isEmpty {
+                                                Text(e.subtitle).font(.caption).foregroundStyle(JarvisPalette.cyan.opacity(0.8))
+                                            }
+                                            Text(e.equipment.map(\.label).joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary)
+                                        }
                                     }
                                 }
                             }

@@ -113,7 +113,7 @@ struct FriendDetailView: View {
             } header: {
                 Text("Ses maxs")
             } footer: {
-                Text("Facultatif : avec ses maxs, Jarvis calcule ses charges dès la première séance (ex. 80 kg × 5 au développé couché).")
+                Text("Facultatif : avec ses maxs, Titan calcule ses charges dès la première séance (ex. 80 kg × 5 au développé couché).")
             }
             Section("Historique ensemble") {
                 let shared = sessions.filter { $0.crew.contains { $0.friendID == friend.id } }

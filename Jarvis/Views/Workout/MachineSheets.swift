@@ -9,6 +9,7 @@ struct MachineSheet: View {
     @State private var name = ""
     @State private var note = ""
     @State private var scanning = false
+    @State private var loadMode: LoadMode = .stack
     private let store = MachineStore.shared
 
     private var def: ExerciseDef? { ExerciseLibrary.def(exerciseID) }
@@ -23,7 +24,7 @@ struct MachineSheet: View {
                 } header: {
                     Text("Nom sur la machine")
                 } footer: {
-                    Text("Nom officiel : \(def?.official ?? "") (\(def?.fr ?? "")). Mets le nom exact écrit sur la machine de ta salle : Jarvis l'utilisera partout, et le reconnaîtra sur tes photos de PR.")
+                    Text("Nom officiel : \(def?.official ?? "") (\(def?.fr ?? "")). Mets le nom exact écrit sur la machine de ta salle : Titan l'utilisera partout, et le reconnaîtra sur tes photos de PR.")
                 }
                 Section {
                     TextField("Ex. siège 4 · dossier 2 · poignées hautes", text: $note, axis: .vertical)
@@ -32,6 +33,15 @@ struct MachineSheet: View {
                     Text("Mes réglages")
                 } footer: {
                     Text("Affichés pendant la séance : plus besoin de chercher le bon réglage à chaque fois.")
+                }
+                Section {
+                    Picker("Poids noté", selection: $loadMode) {
+                        ForEach(LoadMode.allCases) { m in Text(m.label).tag(m) }
+                    }
+                } header: {
+                    Text("Le poids que tu notes")
+                } footer: {
+                    Text("Affiché à chaque série (« kg par haltère », « kg total, barre comprise »…). Par défaut : \(def?.defaultLoadMode.label ?? "").")
                 }
             }
             .scrollContentBackground(.hidden)
@@ -44,6 +54,7 @@ struct MachineSheet: View {
                     Button("Enregistrer") {
                         store.setName(name, for: exerciseID)
                         store.setNote(note, for: exerciseID)
+                        store.setLoadMode(loadMode, for: exerciseID)
                         Haptic.success()
                         dismiss()
                     }
@@ -52,6 +63,7 @@ struct MachineSheet: View {
             .onAppear {
                 name = store.names[exerciseID] ?? ""
                 note = store.notes[exerciseID] ?? ""
+                loadMode = def?.loadMode ?? .stack
             }
             .sheet(isPresented: $scanning) {
                 MachineScanSheet { text, _ in name = text }
@@ -212,7 +224,7 @@ struct GymScanView: View {
                 Section {
                     Button { scanning = true } label: { Label("Scanner une machine", systemImage: "camera.viewfinder") }
                 } footer: {
-                    Text("Fais le tour de ta salle : pour chaque machine, une photo de son nom. Jarvis la coche dans ta salle et garde son nom exact.")
+                    Text("Fais le tour de ta salle : pour chaque machine, une photo de son nom. Titan la coche dans ta salle et garde son nom exact.")
                 }
                 if !added.isEmpty {
                     Section("Ajoutées") {

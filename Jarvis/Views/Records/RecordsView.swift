@@ -40,7 +40,7 @@ struct RecordsView: View {
                     }
                     if rows.isEmpty {
                         EmptyState(symbol: "trophy", title: "Aucun record",
-                                   text: "Prends en photo tes PR (carnet, tableau, capture d'écran) ou entre-les à la main : Jarvis calcule ton 1RM et toutes tes charges.")
+                                   text: "Prends en photo tes PR (carnet, tableau, capture d'écran) ou entre-les à la main : Titan calcule ton 1RM et toutes tes charges.")
                     } else {
                         ForEach(rows) { r in
                             NavigationLink {
@@ -233,7 +233,7 @@ struct ManualRecordSheet: View {
                     DatePicker("Date", selection: $date, in: ...Date(), displayedComponents: .date)
                 }
                 if let orm = oneRM {
-                    Section("Calculé par Jarvis") {
+                    Section("Calculé par Titan") {
                         HStack { Text("1RM estimé"); Spacer(); Text(Fmt.kg(orm.rounded())).mono(17, .bold).foregroundStyle(JarvisPalette.gold) }
                         HStack { Text("Séries à 65 %"); Spacer(); Text("4 × \(Strength.prescribedReps(atPercent: 0.65)) à \(Fmt.kg(Strength.round(orm * 0.65, to: selected?.increment ?? 2.5)))").mono(15) }
                         HStack { Text("Charge pour 8 reps"); Spacer(); Text(Fmt.kg(Strength.round(Strength.repMax(oneRM: orm, reps: 8), to: 2.5))).mono(15) }

@@ -175,7 +175,7 @@ struct PlannedExerciseEditor: View {
                             .tint(JarvisPalette.gold)
                     }
                 } footer: {
-                    Text("Avec un %, Jarvis calcule la charge depuis ton 1RM à chaque séance. Sans, il applique la double progression (reps puis charge).")
+                    Text("Avec un %, Titan calcule la charge depuis ton 1RM à chaque séance. Sans, il applique la double progression (reps puis charge).")
                 }
             }
             .scrollContentBackground(.hidden)

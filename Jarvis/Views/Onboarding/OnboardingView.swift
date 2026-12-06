@@ -54,9 +54,14 @@ struct OnboardingView: View {
     private var welcome: some View {
         VStack(spacing: 28) {
             Spacer()
-            ArcReactor(done: 0, target: 3, size: 240)
+            Image("TitanLogo")
+                .resizable()
+                .scaledToFit()
+                .frame(width: 220, height: 220)
+                .clipShape(RoundedRectangle(cornerRadius: 48, style: .continuous))
+                .glow(JarvisPalette.cyan, radius: 24)
             VStack(spacing: 10) {
-                Text("JARVIS").hud(44, .heavy).foregroundStyle(.white).glow()
+                Text("TITAN").hud(44, .heavy).foregroundStyle(.white).glow()
                 Text("Ton coach de musculation.\nIl connaît ta salle, calcule tes charges et te fait progresser.")
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
@@ -70,7 +75,7 @@ struct OnboardingView: View {
     private var profile: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                header("Qui s'entraîne ?", "Jarvis adapte tout à ton profil.")
+                header("Qui s'entraîne ?", "Titan adapte tout à ton profil.")
                 TextField("Ton prénom", text: $name)
                     .font(.title3.weight(.semibold))
                     .padding(16)
@@ -89,7 +94,7 @@ struct OnboardingView: View {
     private var gym: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                header("Ta salle", "Jarvis ne te proposera que des exercices faisables avec ton matériel.")
+                header("Ta salle", "Titan ne te proposera que des exercices faisables avec ton matériel.")
                 ForEach(GymPreset.all) { p in
                     Button {
                         preset = p

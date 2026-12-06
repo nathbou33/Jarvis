@@ -248,7 +248,7 @@ struct MealAISheet: View {
                             .buttonStyle(.neon(JarvisPalette.cyan, filled: false))
                     }
                     Button { Task { await estimate() } } label: {
-                        HStack { if busy { ProgressView().tint(.black) }; Text(busy ? "Jarvis calcule…" : "Estimer") }.frame(maxWidth: .infinity)
+                        HStack { if busy { ProgressView().tint(.black) }; Text(busy ? "Titan calcule…" : "Estimer") }.frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.neon(JarvisPalette.green))
                     .disabled(!hasKey || busy || (text.isEmpty && image == nil))

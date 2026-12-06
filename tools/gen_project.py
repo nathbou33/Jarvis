@@ -152,8 +152,8 @@ proj_release = dict(common, **{
     "VALIDATE_PRODUCT": "YES",
 })
 
-health_read = "Jarvis lit ton poids et ta fréquence cardiaque pour adapter tes séances et suivre ta progression."
-health_write = "Jarvis enregistre tes séances de musculation et ton poids dans l'app Santé."
+health_read = "Titan lit ton poids et ta fréquence cardiaque pour adapter tes séances et suivre ta progression."
+health_write = "Titan enregistre tes séances de musculation et ton poids dans l'app Santé."
 
 app = {
     "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
@@ -165,11 +165,12 @@ app = {
     "ENABLE_PREVIEWS": "YES",
     "GENERATE_INFOPLIST_FILE": "YES",
     "INFOPLIST_FILE": "Config/Jarvis-Info.plist",
-    "INFOPLIST_KEY_CFBundleDisplayName": "Jarvis",
-    "INFOPLIST_KEY_NSLocalNetworkUsageDescription": "Jarvis connecte ton iPhone à celui de tes amis à proximité pour faire la même séance ensemble.",
+    "INFOPLIST_KEY_CFBundleDisplayName": "Titan",
+    "INFOPLIST_KEY_NSLocalNetworkUsageDescription": "Titan connecte ton iPhone à celui de tes amis à proximité pour faire la même séance ensemble.",
     "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.healthcare-fitness",
-    "INFOPLIST_KEY_NSCameraUsageDescription": "Jarvis utilise l'appareil photo pour lire tes records (PR) sur une photo.",
-    "INFOPLIST_KEY_NSPhotoLibraryUsageDescription": "Jarvis lit la photo que tu choisis pour y trouver tes records, ou pour tes photos de progression.",
+    "INFOPLIST_KEY_NSAppleMusicUsageDescription": "Titan lance et contrôle ta playlist de séance dans Apple Music.",
+    "INFOPLIST_KEY_NSCameraUsageDescription": "Titan utilise l'appareil photo pour lire tes records (PR) sur une photo.",
+    "INFOPLIST_KEY_NSPhotoLibraryUsageDescription": "Titan lit la photo que tu choisis pour y trouver tes records, ou pour tes photos de progression.",
     "INFOPLIST_KEY_NSHealthShareUsageDescription": health_read,
     "INFOPLIST_KEY_NSHealthUpdateUsageDescription": health_write,
     "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",
@@ -200,7 +201,7 @@ watch = {
     "ENABLE_PREVIEWS": "YES",
     "GENERATE_INFOPLIST_FILE": "YES",
     "INFOPLIST_FILE": "Config/JarvisWatch-Info.plist",
-    "INFOPLIST_KEY_CFBundleDisplayName": "Jarvis",
+    "INFOPLIST_KEY_CFBundleDisplayName": "Titan",
     "INFOPLIST_KEY_NSHealthShareUsageDescription": health_read,
     "INFOPLIST_KEY_NSHealthUpdateUsageDescription": health_write,
     "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown",
@@ -222,7 +223,7 @@ widget = {
     "DEVELOPMENT_TEAM": "",
     "GENERATE_INFOPLIST_FILE": "YES",
     "INFOPLIST_FILE": "Config/JarvisWidgets-Info.plist",
-    "INFOPLIST_KEY_CFBundleDisplayName": "Jarvis",
+    "INFOPLIST_KEY_CFBundleDisplayName": "Titan",
     "LD_RUNPATH_SEARCH_PATHS": ["$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"],
     "MARKETING_VERSION": "1.0",
     "PRODUCT_BUNDLE_IDENTIFIER": "$(JARVIS_BUNDLE_PREFIX).jarvis.widgets",

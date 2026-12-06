@@ -41,7 +41,7 @@ struct ClaudeClient {
             case .http(401, _): "Clé API refusée : vérifie-la dans Réglages."
             case .http(429, _): "Trop de demandes d'un coup. Réessaie dans un instant."
             case .http(let code, let msg): "Erreur \(code) de l'API Claude. \(msg)"
-            case .refusal: "Jarvis ne peut pas répondre à cette demande."
+            case .refusal: "Titan ne peut pas répondre à cette demande."
             case .empty: "Réponse vide. Réessaie."
             }
         }

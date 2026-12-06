@@ -96,8 +96,10 @@ enum Brain {
     static func history(_ exerciseID: String, sessions: [WorkoutSession]) -> [(date: Date, sets: [LoggedSet])] {
         var out: [(date: Date, sets: [LoggedSet])] = []
         for s in sessions.sorted(by: { $0.date > $1.date }) {
-            if let e = s.entries.first(where: { $0.exerciseID == exerciseID }), !e.sets.isEmpty {
-                out.append((date: s.date, sets: e.sets))
+            // 7-7-7-7 sets are lighter on purpose: they don't count for progression.
+            if let e = s.entries.first(where: { $0.exerciseID == exerciseID }) {
+                let sets = e.sets.filter { $0.technique == nil }
+                if !sets.isEmpty { out.append((date: s.date, sets: sets)) }
             }
         }
         return out
@@ -151,8 +153,9 @@ enum Brain {
         var out: [(date: Date, sets: [LoggedSet])] = []
         for s in sessions.sorted(by: { $0.date > $1.date }) {
             guard let log = s.crew.first(where: { $0.friendID == friendID }),
-                  let e = log.entries.first(where: { $0.exerciseID == exerciseID }), !e.sets.isEmpty else { continue }
-            out.append((date: s.date, sets: e.sets))
+                  let e = log.entries.first(where: { $0.exerciseID == exerciseID }) else { continue }
+            let sets = e.sets.filter { $0.technique == nil }
+            if !sets.isEmpty { out.append((date: s.date, sets: sets)) }
         }
         return out
     }

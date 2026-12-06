@@ -1,11 +1,28 @@
-# Jarvis — coach de musculation pour iPhone & Apple Watch
+# Titan — coach de musculation pour iPhone & Apple Watch
+
+<img src="Jarvis/Assets.xcassets/TitanLogo.imageset/TitanLogo.png" width="160" alt="Logo Titan : haltère néon dans un hexagone">
+
+> L'app s'appelle **Titan** sur l'iPhone et la Watch. Le projet Xcode et les dossiers gardent le nom technique `Jarvis` (rien à changer de ton côté).
 
 App iOS native (SwiftUI) au style futuriste sombre « HUD » : panneaux en verre, réacteur arc cyan, or et rouge armure.
 Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes en option, sur un plateau Fitness Park.
 
 ## Ce que fait l'app
 
-- **Durée de séance au choix (20 min à 2 h 30)** : Jarvis calcule le temps réel de chaque exercice (séries, repos, changements de machine, échauffement) et **ajoute des exercices** si tu as plus de temps ou **en retire** (puis réduit séries et repos) si tu en as moins. Pendant la séance : heure de fin estimée, avance ou retard.
+### Nouveautés
+
+- **Heure limite au lieu d'une durée** : tu indiques l'heure d'arrivée à la salle et l'heure à laquelle tu dois partir (raccourcis +45 min, +1 h, +1 h 30…, et du temps pour te changer). Titan remplit exactement le temps disponible, affiche « fini avant 19:25 » et, pendant la séance, l'heure limite et le temps restant (aussi sur la Watch, en rouge sous 10 min).
+- **Démos animées de chaque exercice** : les 115 exercices ont une animation (position de départ → arrivée) visible directement sur la carte de l'exercice, plus une fiche « Démo & technique » : installation, exécution pas à pas, respiration, erreurs à éviter, poids à noter, **ta propre photo de la machine** et un lien vers des vidéos.
+- **Titan retient tes anciennes perfs** : la séance repart de ta dernière fois **série par série** (affiché sous chaque série : « Dernière fois : 60 kg × 10 »), +1 rep là où c'est possible puis + la charge. **Pendant la séance**, une série ratée allège les suivantes et une série trop facile les alourdit (Titan le dit à voix haute). Historique complet par exercice avec courbe du 1RM.
+- **Méthode 7-7-7-7** : 7 reps complètes, 7 demi-reps, 7 secondes bloqué, 7 reps complètes, à ~65 % de la charge habituelle. Écran guidé (compteur, chrono de 7 s, voix). À activer dans Réglages (dernière série des exos d'isolation ou de chaque exo) ou exercice par exercice (menu ⋯).
+- **Poids par bras ou total, à chaque série** : « kg par haltère », « kg par bras », « kg total, barre comprise », « kg de la pile »… affiché sous chaque poids, sur la Watch et dans la voix. Modifiable par machine (⋯ › Nom & réglages de la machine).
+- **Minuteur Yanga** : touche « Yanga » quand tu te sers ; 20 min plus tard (réglable) une notification te dit « Vous pouvez aller en rechercher ! ».
+- **Musique** : Apple Music se pilote dans la séance (lecture, pause, suivant, playlist de séance lancée automatiquement si tu veux) ; Spotify, Deezer, YouTube Music et SoundCloud s'ouvrent en un geste depuis la séance (Apple ne permet pas aux autres apps de les contrôler directement : utilise ensuite l'écran verrouillé ou le Centre de contrôle).
+- **Nouveau nom et nouveau logo** : Titan, haltère néon cyan et or dans un hexagone.
+
+### Tout le reste
+
+- **Durée de séance au choix (20 min à 2 h 30)** : Titan calcule le temps réel de chaque exercice (séries, repos, changements de machine, échauffement) et **ajoute des exercices** si tu as plus de temps ou **en retire** (puis réduit séries et repos) si tu en as moins. Pendant la séance : heure de fin estimée, avance ou retard.
 - **Échauffement automatique** : séries de montée en charge (50 %, 70 %, 85 %) sur le premier gros exercice de chaque muscle.
 - **Coach vocal** : annonce la série suivante, la charge, le tour de ton partenaire et la fin du repos dans tes écouteurs (la musique baisse pendant qu'il parle).
 - **Entraînement entre amis** :
@@ -17,8 +34,8 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 - **Nutrition simple** : objectifs protéines / calories / eau selon ton poids et ton objectif, ajout rapide d'aliments, estimation d'un repas par l'IA (texte ou photo).
 - **Séances guidées** : programme A / B / C (pecs-épaules-triceps, dos-biceps, focus épaules & bras) + séance jambes optionnelle, généré selon le matériel de **ta salle**.
 - **Charges calculées automatiquement** : double progression (reps puis charge), conseils « monte / garde / redescends » à chaque exercice, poids de la dernière fois.
-- **Séries à 65 %** (ou tout autre %) du 1RM : Jarvis calcule la charge, le nombre de reps et de séries, arrondit aux disques et montre le chargement de la barre.
-- **Records (PR)** : **toutes les séries lues sont gardées** (option « seulement la meilleure »), les exercices inconnus sont enregistrés avec leur nom, et chaque ligne lue est listée avec ce que Jarvis en a fait (+ pour transformer une ligne ignorée en record). Saisie manuelle, **texte collé** ou **photo** (capture d'une autre app comme Strong ou Hevy, tableau ou écran de la salle, carnet). La lecture sur l'iPhone reconstruit les lignes et les colonnes des tableaux, comprend `100 kg × 5`, `3x8 @ 80`, `80kg 3x8`, `5 reps à 100`, `1RM 120`, les noms anglais et les livres ; si elle n'est pas sûre et qu'une clé est enregistrée, l'**IA Claude** prend le relais automatiquement. 1RM estimé, table des charges pour 1 à 15 reps, courbe d'évolution.
+- **Séries à 65 %** (ou tout autre %) du 1RM : Titan calcule la charge, le nombre de reps et de séries, arrondit aux disques et montre le chargement de la barre.
+- **Records (PR)** : **toutes les séries lues sont gardées** (option « seulement la meilleure »), les exercices inconnus sont enregistrés avec leur nom, et chaque ligne lue est listée avec ce que Titan en a fait (+ pour transformer une ligne ignorée en record). Saisie manuelle, **texte collé** ou **photo** (capture d'une autre app comme Strong ou Hevy, tableau ou écran de la salle, carnet). La lecture sur l'iPhone reconstruit les lignes et les colonnes des tableaux, comprend `100 kg × 5`, `3x8 @ 80`, `80kg 3x8`, `5 reps à 100`, `1RM 120`, les noms anglais et les livres ; si elle n'est pas sûre et qu'une clé est enregistrée, l'**IA Claude** prend le relais automatiquement. 1RM estimé, table des charges pour 1 à 15 reps, courbe d'évolution.
 - **Minuteur de repos** sur l'écran verrouillé et dans la Dynamic Island (Live Activity) + notification à la fin du repos.
 - **Apple Watch** (l'iPhone peut rester dans le sac) :
   - accueil : semaine en cours, série de semaines, prochaine séance, tout le programme, dernier record ;
@@ -26,21 +43,21 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
   - série en cours : touche le poids ou les reps puis **tourne la couronne pour corriger**, « Valider » ;
   - repos en anneau, +30 s / passer, vibration 10 s avant la fin et à la fin ;
   - **cardio par phases** (fractionné, HIIT…) : réglage machine à mettre, compte à rebours, vibration à chaque changement ;
-  - plan complet de la séance, conseil de Jarvis, tes réglages de machine, dernière fois ;
+  - plan complet de la séance, conseil de Titan, tes réglages de machine, dernière fois ;
   - fréquence cardiaque, calories, durée, volume, et **« Terminer » enregistre la séance** (records, Santé, widget).
 - **Widgets** : écran d'accueil (petit / moyen) et écran verrouillé : séances de la semaine, prochaine séance, dernier record.
 - **Progrès** : volume par semaine, courbe de force par exercice, séries par muscle (zone 10-20), historique détaillé, export CSV.
 - **Corps & photos** : poids (synchronisé avec Santé), mensurations, photos avec comparateur avant / après.
-- **Coach Jarvis (IA)** : chat qui connaît ton programme, ta salle, tes records et tes dernières séances.
-- **Analyses de Jarvis sans clé ni internet** : bilan de la semaine, dernière séance comparée à la précédente, plateaux détectés, muscles oubliés ou trop chargés, protéines conseillées.
+- **Coach Titan (IA)** : chat qui connaît ton programme, ta salle, tes records et tes dernières séances.
+- **Analyses de Titan sans clé ni internet** : bilan de la semaine, dernière séance comparée à la précédente, plateaux détectés, muscles oubliés ou trop chargés, protéines conseillées.
 - **Carte de récupération musculaire** : pour chaque muscle, récupère / presque prêt / prêt / oublié, selon tes dernières séances.
 - **Cardio** : dans chaque séance (échauffement ou finisher), en séance à part, ou désactivé. 9 machines (tapis, elliptique, vélos, rameur, stair climber, SkiErg, air bike), 7 programmes (zone 2, fractionné, HIIT, Tabata, pyramide, marche inclinée…), réglages à mettre sur la machine, voix à chaque phase, calories estimées.
 - **Abdos automatiques** en fin de séance (réglable), avec les machines à abdos (Abdominal Crunch, Rotary Torso, chaise romaine…).
 - **115 exercices aux noms des fabricants** (Chest Press, Lat Pulldown, Pec Fly / Rear Delt, Hack Squat, Hip Thrust…) avec le nom français en dessous. Tu peux **renommer chaque machine** comme dans ta salle, noter **tes réglages** (siège, dossier…) et **scanner les machines** de ta salle en photo.
 - **« Machine occupée »** : une alternative pour le même muscle avec un autre matériel, en un geste.
 - **Rappels d'entraînement** : jours et heure au choix, avec le nom de la prochaine séance (pas de rappel si tu t'es déjà entraîné).
-- **Siri / Raccourcis** : « Lance ma séance Jarvis » démarre la prochaine séance.
-- **Plusieurs salles** : Fitness Park, Basic-Fit, maison ou salle perso ; tu coches les machines, Jarvis ne propose que ce qui est faisable.
+- **Siri / Raccourcis** : « Lance ma séance Titan » démarre la prochaine séance.
+- **Plusieurs salles** : Fitness Park, Basic-Fit, maison ou salle perso ; tu coches les machines, Titan ne propose que ce qui est faisable.
 
 ## Installer sur ton iPhone (et ta Watch)
 
@@ -51,7 +68,7 @@ Il faut un Mac avec **Xcode 16 ou plus récent** (le projet utilise les dossiers
 3. Si Xcode dit que l'identifiant est déjà pris : onglet **Build Settings** du projet, cherche `JARVIS_BUNDLE_PREFIX` et remplace `com.nathbou33` par quelque chose d'unique (ex. `com.tonprenom.muscu`). Les 3 cibles suivent automatiquement.
 4. Branche ton iPhone, choisis-le en haut d'Xcode, schéma **Jarvis**, puis ▶︎ (Cmd + R).
 5. Sur l'iPhone : Réglages › Général › VPN et gestion de l'appareil › fais confiance à ton profil développeur (première fois seulement). Active aussi le **mode développeur** si iOS le demande.
-6. L'app Watch s'installe avec l'app iPhone (app Watch sur l'iPhone › Jarvis › Installer si besoin).
+6. L'app Watch s'installe avec l'app iPhone (app Watch sur l'iPhone › Titan › Installer si besoin).
 
 ### Compte Apple gratuit ou payant ?
 
@@ -63,13 +80,13 @@ Il faut un Mac avec **Xcode 16 ou plus récent** (le projet utilise les dossiers
 Le chat IA est **optionnel** : il n'est pas inclus dans un abonnement Claude (claude.ai), c'est un service séparé facturé à l'usage.
 
 1. Crée un compte sur [console.anthropic.com](https://console.anthropic.com), ajoute un moyen de paiement et quelques euros de crédit (5 € suffisent pour des centaines de questions), puis *API Keys* › **Create Key**.
-2. Dans Jarvis : ⚙︎ Réglages › *Jarvis IA (Claude)* › colle la clé › Enregistrer.
+2. Dans Titan : ⚙︎ Réglages › *Titan IA (Claude)* › colle la clé › Enregistrer.
 
 La clé est stockée **chiffrée dans le trousseau** de l'iPhone, jamais dans le code ni dans un fichier, et n'est envoyée qu'à Anthropic. L'usage est facturé à la requête (quelques centimes par question ou par photo). Sans clé, tout le reste de l'app fonctionne (lecture des photos sur l'iPhone comprise).
 
 ## Premier lancement
 
-L'assistant te demande ton prénom, ton objectif, ta salle (Fitness Park pré-coché : décoche ce qui manque dans ton club), le nombre de séances, les jambes en option, tes muscles prioritaires et l'intensité par défaut (65 %). Jarvis génère ensuite le programme. Tout reste modifiable dans Réglages et Programme.
+L'assistant te demande ton prénom, ton objectif, ta salle (Fitness Park pré-coché : décoche ce qui manque dans ton club), le nombre de séances, les jambes en option, tes muscles prioritaires et l'intensité par défaut (65 %). Titan génère ensuite le programme. Tout reste modifiable dans Réglages et Programme.
 
 ## Organisation du code
 
@@ -89,7 +106,7 @@ tools/gen_project.py  Régénère Jarvis.xcodeproj si besoin
 
 ## Séance à deux iPhone
 
-Les deux téléphones doivent avoir Jarvis, le Bluetooth et le Wi-Fi activés (pas besoin de réseau). La première fois, iOS demande l'autorisation « réseau local » : accepte-la.
+Les deux téléphones doivent avoir Titan, le Bluetooth et le Wi-Fi activés (pas besoin de réseau). La première fois, iOS demande l'autorisation « réseau local » : accepte-la.
 
 1. Ton ami : onglet Séance › **Rejoindre la séance d'un ami**.
 2. Toi : choisis la séance › **Amis · 2 iPhone** › touche son iPhone.

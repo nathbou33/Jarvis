@@ -82,7 +82,7 @@ private struct LockScreenView: View {
         let st = context.state
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("JARVIS · \(context.attributes.workoutName.uppercased())")
+                Text("TITAN · \(context.attributes.workoutName.uppercased())")
                     .font(.system(size: 11, weight: .bold)).fontWidth(.expanded).foregroundStyle(JarvisPalette.cyan)
                 Spacer()
                 Text(timerInterval: context.attributes.startedAt...Date.distantFuture, countsDown: false)

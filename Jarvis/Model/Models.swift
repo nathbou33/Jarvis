@@ -22,6 +22,8 @@ struct LoggedSet: Codable, Hashable {
     var weight: Double
     var reps: Int
     var percent: Double?
+    /// "sevens" for a 7-7-7-7 set: not used for records or progression.
+    var technique: String? = nil
     var oneRM: Double { Strength.oneRM(weight: weight, reps: reps) }
 }
 

@@ -16,6 +16,23 @@ struct ActiveSet: Codable, Identifiable, Hashable {
     var done = false
     var percent: Double?
     var isWarmup = false
+    /// "sevens": 7 full reps, 7 partial reps, 7 s hold, 7 full reps.
+    var technique: String?
+    /// The same set last time (set by set).
+    var lastWeight: Double?
+    var lastReps: Int?
+    /// Why Jarvis changed this set during the workout.
+    var adjusted: String?
+
+    var isSevens: Bool { technique == SetTechnique.sevens }
+}
+
+enum SetTechnique {
+    static let sevens = "sevens"
+    /// Share of the normal working weight used for a 7-7-7-7 set.
+    static let sevensLoad = 0.65
+    /// Full reps of a 7-7-7-7 set (7 at the start + 7 at the end).
+    static let sevensFullReps = 14
 }
 
 /// Someone lifting in this workout. The user is always the first member.
@@ -77,6 +94,8 @@ struct ActiveWorkout: Codable {
     var restLabel: String = ""
     /// Cardio blocks (start / end of the workout, or the whole session).
     var cardio: [CardioBlock] = []
+    /// Time the user has to leave the gym.
+    var deadline: Date?
 
     var isCardioOnly: Bool { exercises.isEmpty && !cardio.isEmpty }
     var runningCardio: CardioBlock? { cardio.first { $0.isRunning } }
@@ -139,6 +158,8 @@ final class WorkoutEngine {
     var summary: WorkoutSummary?
     var heartRate: Double?
     var message: String?
+    /// Short note when Jarvis changes the next sets after a set that was too hard or too easy.
+    var tip: String?
 
     @ObservationIgnored private var activity: Activity<WorkoutActivityAttributes>?
     @ObservationIgnored private let storeKey = "jarvis.activeWorkout.v2"
@@ -165,27 +186,29 @@ final class WorkoutEngine {
     /// Starts a workout from a plan already fitted to the chosen duration.
     func start(name: String, templateID: UUID?, isOptional: Bool, plan: [PlannedExercise], targetMinutes: Int?,
                friends: [Friend], sessions: [WorkoutSession], records: [PersonalRecord], profile: Profile?,
-               remotePartners: [String] = [], cardio: [CardioBlock] = []) {
+               remotePartners: [String] = [], cardio: [CardioBlock] = [], deadline: Date? = nil) {
         let me = CrewMember.me(profile?.name ?? "")
         let crew = [me] + friends.enumerated().map { i, f in CrewMember(id: f.id, name: f.name, colorIndex: f.colorIndex == 0 ? i + 1 : f.colorIndex, isMe: false) }
         let warm = Prefs.warmups
         let exercises = plan.enumerated().map { index, p -> ActiveExercise in
             let warmCount = warm ? SessionPlanner.warmupCount(at: index, in: plan) : 0
-            var lanes = [lane(for: p, member: me, advice: Brain.advice(for: p, sessions: sessions, records: records), warmups: warmCount)]
+            var lanes = [lane(for: p, member: me, advice: Brain.advice(for: p, sessions: sessions, records: records), warmups: warmCount, sevens: Self.sevensWanted(p))]
             for f in friends {
                 lanes.append(lane(for: p, member: crew.first { $0.id == f.id } ?? me,
-                                  advice: Brain.advice(for: p, friend: f, sessions: sessions), warmups: warmCount))
+                                  advice: Brain.advice(for: p, friend: f, sessions: sessions), warmups: warmCount, sevens: Self.sevensWanted(p)))
             }
             return ActiveExercise(exerciseID: p.exerciseID, name: p.name, repMin: p.repMin, repMax: p.repMax, rest: p.rest,
                                   isBarbell: p.def?.isBarbell ?? false, increment: p.def?.increment ?? 2.5, percent: p.percent, lanes: lanes)
         }
         commit(ActiveWorkout(templateID: templateID, name: name, isOptional: isOptional, start: .now, exercises: exercises,
-                             crew: crew, targetMinutes: targetMinutes, remotePartners: remotePartners, cardio: cardio))
+                             crew: crew, targetMinutes: targetMinutes, remotePartners: remotePartners, cardio: cardio, deadline: deadline))
         summary = nil
+        tip = nil
         message = nil
         requestNotifications()
         startActivity()
         if profile?.healthEnabled == true { HealthService.shared.startWatchApp() }
+        MusicService.shared.startWorkoutMusic()
         sync()
         if let w = active {
             if let c = w.cardio.first(where: { $0.placement == .start }) ?? (w.exercises.isEmpty ? w.cardio.first : nil) {
@@ -196,17 +219,66 @@ final class WorkoutEngine {
         }
     }
 
-    private func lane(for p: PlannedExercise, member: CrewMember, advice a: Brain.Advice, warmups: Int) -> Lane {
+    /// The 7-7-7-7 setting (Settings › Séance) applied to this exercise's last set.
+    private static func sevensWanted(_ p: PlannedExercise) -> Bool {
+        guard p.percent == nil, let d = p.def, !d.timed, !d.assisted, d.loadMode != .bodyweight else { return false }
+        switch UserDefaults.standard.string(forKey: Prefs.sevensKey) ?? "off" {
+        case "lastAll": return true
+        case "lastIsolation": return !d.compound
+        default: return false
+        }
+    }
+
+    private func lane(for p: PlannedExercise, member: CrewMember, advice a: Brain.Advice, warmups: Int, sevens: Bool = false) -> Lane {
         let last = a.last.map { "\(Fmt.kg($0.weight, unit: false))×\($0.reps)" }.joined(separator: " · ")
+        let inc = p.def?.increment ?? 2.5
         var sets: [ActiveSet] = []
         if let w = a.weight, w > 0 {
-            sets += warmupSets(work: w, count: warmups, increment: p.def?.increment ?? 2.5, isBarbell: p.def?.isBarbell ?? false)
+            sets += warmupSets(work: w, count: warmups, increment: inc, isBarbell: p.def?.isBarbell ?? false)
         }
         sets += (0..<p.sets).map { i in
             let r = i < a.reps.count ? a.reps[i] : p.repMin
-            return ActiveSet(weight: a.weight, reps: r, targetReps: r, percent: p.percent)
+            var s = ActiveSet(weight: a.weight, reps: r, targetReps: r, percent: p.percent)
+            // What was lifted on this same set last time.
+            if i < a.last.count {
+                s.lastWeight = a.last[i].weight
+                s.lastReps = a.last[i].reps
+            }
+            if sevens && i == p.sets - 1 { Self.makeSevens(&s, increment: inc) }
+            return s
         }
         return Lane(memberID: member.id, adviceText: a.text, adviceKind: "\(a.kind)", lastText: last, sets: sets)
+    }
+
+    private static func makeSevens(_ s: inout ActiveSet, increment: Double) {
+        s.technique = SetTechnique.sevens
+        if let w = s.weight, w > 0 { s.weight = Strength.round(w * SetTechnique.sevensLoad, to: max(0.5, increment)) }
+        s.targetReps = SetTechnique.sevensFullReps
+        s.reps = SetTechnique.sevensFullReps
+    }
+
+    enum TechniqueScope { case off, last, all }
+
+    /// Turns 7-7-7-7 on or off for the sets not done yet.
+    func setSevens(_ scope: TechniqueScope, ex: Int, lane l: Int = 0) {
+        guard var w = active, valid(w, ex, l) else { return }
+        let e = w.exercises[ex]
+        let work = e.lanes[l].sets.indices.filter { !e.lanes[l].sets[$0].isWarmup && !e.lanes[l].sets[$0].done }
+        let targets: [Int] = scope == .all ? work : scope == .last ? Array(work.suffix(1)) : []
+        for k in work {
+            var s = w.exercises[ex].lanes[l].sets[k]
+            if targets.contains(k) {
+                if !s.isSevens { Self.makeSevens(&s, increment: e.increment) }
+            } else if s.isSevens {
+                s.technique = nil
+                if let wt = s.weight, wt > 0 { s.weight = Strength.round(wt / SetTechnique.sevensLoad, to: max(0.5, e.increment)) }
+                s.targetReps = e.repMin
+                s.reps = e.repMin
+            }
+            w.exercises[ex].lanes[l].sets[k] = s
+        }
+        commit(w)
+        sync()
     }
 
     /// Ramp-up sets: ~50 % × 8, ~70 % × 4, ~85 % × 2 of the work weight (the last ones when fewer).
@@ -239,7 +311,7 @@ final class WorkoutEngine {
             w.exercises.compactMap { e in
                 guard let lane = e.lanes.first(where: { $0.memberID == memberID }) else { return nil }
                 let sets = lane.sets.filter { $0.done && !$0.isWarmup }
-                    .map { LoggedSet(weight: $0.weight ?? 0, reps: $0.reps ?? 0, percent: $0.percent) }.filter { $0.reps > 0 }
+                    .map { LoggedSet(weight: $0.weight ?? 0, reps: $0.reps ?? 0, percent: $0.percent, technique: $0.technique) }.filter { $0.reps > 0 }
                 return sets.isEmpty ? nil : LoggedExercise(exerciseID: e.exerciseID, name: e.name, sets: sets)
             }
         }
@@ -259,7 +331,7 @@ final class WorkoutEngine {
         var prs: [WorkoutSummary.PR] = []
         for e in entries {
             let before = Brain.bestOneRM(e.exerciseID, sessions: sessions, records: records)
-            guard let best = e.sets.max(by: { $0.oneRM < $1.oneRM }), before > 0, best.oneRM > before + 0.01 else { continue }
+            guard let best = e.sets.filter({ $0.technique == nil }).max(by: { $0.oneRM < $1.oneRM }), before > 0, best.oneRM > before + 0.01 else { continue }
             prs.append(.init(who: me.name, name: e.name, weight: best.weight, reps: best.reps, oneRM: best.oneRM))
             context.insert(PersonalRecord(exerciseID: e.exerciseID, exerciseName: e.name, weight: best.weight, reps: best.reps, date: .now, source: .workout))
         }
@@ -275,7 +347,7 @@ final class WorkoutEngine {
             if let friend = friends.first(where: { $0.id == m.id }) {
                 for e in log.entries {
                     let before = Brain.friendOneRM(friend, e.exerciseID, sessions: sessions) ?? 0
-                    guard let best = e.sets.max(by: { $0.oneRM < $1.oneRM }), before > 0, best.oneRM > before + 0.01 else { continue }
+                    guard let best = e.sets.filter({ $0.technique == nil }).max(by: { $0.oneRM < $1.oneRM }), before > 0, best.oneRM > before + 0.01 else { continue }
                     friendPRs += 1
                     prs.append(.init(who: m.name, name: e.name, weight: best.weight, reps: best.reps, oneRM: best.oneRM))
                 }
@@ -365,6 +437,7 @@ final class WorkoutEngine {
         s.done = true
         w.exercises[ex].lanes[lane].sets[set] = s
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        let adjustment = autoAdjust(&w, ex: ex, lane: lane, set: set)
         let e = w.exercises[ex]
         let who = w.member(e.lanes[lane])
         if let n = w.next {
@@ -379,6 +452,7 @@ final class WorkoutEngine {
                 VoiceCoach.shared.say("Au tour de \(nextWho?.name ?? "ton partenaire") : \(nextText).")
                 VoiceCoach.shared.cancelTimers()
             } else {
+                if let adjustment { VoiceCoach.shared.say(adjustment) }
                 VoiceCoach.shared.say("Repos, \(VoiceCoach.rest(Int(rest))).")
                 VoiceCoach.shared.scheduleRest(end: w.restEnd!, next: "C'est reparti : \(nextText).")
             }
@@ -396,12 +470,50 @@ final class WorkoutEngine {
         sync()
     }
 
-    /// "développé couché, 80 kilos, 8 répétitions"
+    /// Live adjustment from the set just done: much too hard, the next sets get lighter; much too easy, heavier.
+    /// Returns what the voice coach says.
+    private func autoAdjust(_ w: inout ActiveWorkout, ex: Int, lane l: Int, set: Int) -> String? {
+        let e = w.exercises[ex]
+        let s = e.lanes[l].sets[set]
+        guard !s.isWarmup, !s.isSevens, s.percent == nil, let weight = s.weight, weight > 0, let reps = s.reps else { return nil }
+        let def = ExerciseLibrary.def(e.exerciseID)
+        guard def?.timed != true else { return nil }
+        let inc = max(0.5, e.increment)
+        let assisted = def?.assisted == true
+        let next = e.lanes[l].sets.indices.filter { $0 > set && !e.lanes[l].sets[$0].done && !e.lanes[l].sets[$0].isWarmup
+            && !e.lanes[l].sets[$0].isSevens && e.lanes[l].sets[$0].weight == weight }
+        guard !next.isEmpty else { return nil }
+        let target = max(s.targetReps, e.repMin)
+        var newWeight: Double?
+        var text = ""
+        if reps <= target - 3 || reps < e.repMin - 1 {
+            let lighter = assisted ? weight + inc : max(0, min(weight - inc, Strength.round(weight * 0.92, to: inc)))
+            newWeight = lighter
+            text = "Série dure (\(reps) reps) : \(Fmt.kg(lighter)) pour la suite."
+        } else if reps >= max(target, e.repMax) + 3 {
+            let heavier = assisted ? max(0, weight - inc) : weight + inc
+            newWeight = heavier
+            text = "Trop facile (\(reps) reps) : \(Fmt.kg(heavier)) pour la suite."
+        }
+        guard let nw = newWeight else { return nil }
+        for k in next {
+            w.exercises[ex].lanes[l].sets[k].weight = nw
+            w.exercises[ex].lanes[l].sets[k].adjusted = text
+        }
+        tip = "\(e.name) · \(text)"
+        return text.replacingOccurrences(of: Fmt.kg(nw), with: VoiceCoach.spoken(nw) + (def?.loadMode.spoken ?? ""))
+    }
+
+    /// "développé couché, 22 kilos par haltère, 8 répétitions"
     private func describe(_ n: (ex: Int, lane: Int, set: Int), in w: ActiveWorkout) -> String {
         let e = w.exercises[n.ex]
         let s = e.lanes[n.lane].sets[n.set]
         let warm = s.isWarmup ? "échauffement, " : ""
-        return "\(warm)\(e.name.lowercased()), \(VoiceCoach.spoken(s.weight ?? 0)), \(s.reps ?? s.targetReps) répétitions"
+        let per = ExerciseLibrary.def(e.exerciseID)?.loadMode.spoken ?? ""
+        if s.isSevens {
+            return "\(e.name.lowercased()), \(VoiceCoach.spoken(s.weight ?? 0))\(per), méthode 7, 7, 7, 7"
+        }
+        return "\(warm)\(e.name.lowercased()), \(VoiceCoach.spoken(s.weight ?? 0))\(per), \(s.reps ?? s.targetReps) répétitions"
     }
 
     func addSet(ex: Int, lane: Int = 0) {
@@ -786,7 +898,8 @@ final class WorkoutEngine {
             restStart: w.isResting ? w.restStart : nil,
             advice: e?.adviceText ?? "", cue: e?.cue ?? "", lastText: e?.lastText ?? "",
             machineNote: e.flatMap { MachineStore.shared.notes[$0.exerciseID] } ?? "",
-            volume: w.myVolume, upcoming: plan, cardio: cardio)
+            volume: w.myVolume, upcoming: plan, cardio: cardio,
+            loadLabel: def?.loadMode.short ?? "", technique: s?.technique ?? "", deadline: w.deadline)
     }
 
     // MARK: Persistence

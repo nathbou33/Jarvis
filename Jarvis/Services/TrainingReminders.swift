@@ -46,8 +46,8 @@ enum TrainingReminders {
                       let fire = cal.date(byAdding: .minute, value: t, to: day), fire > .now else { continue }
                 if offset == 0 && trainedToday { continue }
                 let c = UNMutableNotificationContent()
-                c.title = "C'est l'heure, Jarvis t'attend 💪"
-                c.body = next.map { "Au programme : \($0). Ouvre Jarvis pour régler la durée." } ?? "Ta séance du jour t'attend."
+                c.title = "C'est l'heure, Titan t'attend 💪"
+                c.body = next.map { "Au programme : \($0). Ouvre Titan pour régler la durée." } ?? "Ta séance du jour t'attend."
                 c.sound = .default
                 let comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
                 center.add(UNNotificationRequest(identifier: prefix + "\(offset)", content: c,

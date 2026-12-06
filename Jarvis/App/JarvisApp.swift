@@ -76,7 +76,7 @@ struct MainTabs: View {
                 .tabItem { Label("Progrès", systemImage: "chart.xyaxis.line") }
                 .tag(AppTab.stats)
             CoachView()
-                .tabItem { Label("Jarvis", systemImage: "waveform.circle.fill") }
+                .tabItem { Label("Titan", systemImage: "waveform.circle.fill") }
                 .tag(AppTab.coach)
         }
         .toolbarBackground(.visible, for: .tabBar)

@@ -12,6 +12,8 @@ struct ExerciseCard: View {
     @State private var showSwap = false
     @State private var showBusy = false
     @State private var showMachine = false
+    @State private var showHistory = false
+    @State private var showDemo = false
     private let store = MachineStore.shared
 
     private var def: ExerciseDef? { ExerciseLibrary.def(exercise.exerciseID) }
@@ -34,6 +36,16 @@ struct ExerciseCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top) {
+                if let pattern = ExerciseDemos.pattern(for: exercise.exerciseID) {
+                    Button { showDemo = true } label: {
+                        ExerciseDemoView(pattern: pattern, period: 3)
+                            .frame(width: 72)
+                            .background(JarvisPalette.ink, in: RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(JarvisPalette.cyan.opacity(0.3)))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Voir la démo")
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(def?.name ?? exercise.name).font(.title3.weight(.bold)).fontWidth(.expanded).foregroundStyle(.white)
                     if let sub = def?.subtitle, !sub.isEmpty {
@@ -48,6 +60,13 @@ struct ExerciseCard: View {
                     Image(systemName: "checkmark.circle.fill").font(.title2).foregroundStyle(JarvisPalette.green).glow(JarvisPalette.green, radius: 6)
                 }
                 Menu {
+                    Button { showDemo = true } label: { Label("Démo & technique", systemImage: "figure.strengthtraining.traditional") }
+                    Button { showHistory = true } label: { Label("Mes anciennes perfs", systemImage: "clock.arrow.circlepath") }
+                    Menu {
+                        Button { engine.setSevens(.last, ex: index) } label: { Label("Sur la dernière série", systemImage: "7.circle") }
+                        Button { engine.setSevens(.all, ex: index) } label: { Label("Sur toutes les séries", systemImage: "7.square") }
+                        Button { engine.setSevens(.off, ex: index) } label: { Label("Désactiver", systemImage: "xmark") }
+                    } label: { Label("Méthode 7-7-7-7", systemImage: "flame") }
                     Button { onPercent() } label: { Label("Générer en % du 1RM", systemImage: "percent") }
                     Button { showBusy = true } label: { Label("Machine occupée", systemImage: "person.crop.circle.badge.clock") }
                     Button { showSwap = true } label: { Label("Remplacer l'exercice", systemImage: "arrow.triangle.2.circlepath") }
@@ -67,6 +86,14 @@ struct ExerciseCard: View {
                         .multilineTextAlignment(.leading)
                 }
                 .buttonStyle(.plain)
+            }
+            if let d = def {
+                Button { showMachine = true } label: {
+                    Label("Poids indiqué : \(d.loadMode.short)", systemImage: "scalemass")
+                        .font(.caption.weight(.semibold)).foregroundStyle(JarvisPalette.gold)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Change la façon de compter le poids")
             }
             if def?.assisted == true {
                 Label("Machine assistée : la charge t'aide, baisse-la pour progresser.", systemImage: "arrow.down.circle")
@@ -102,7 +129,8 @@ struct ExerciseCard: View {
                     header
                     ForEach(Array(lane.sets.enumerated()), id: \.element.id) { j, s in
                         SetRow(ex: index, lane: l, index: j, number: number(of: j, in: lane), set: s,
-                               tint: isGroup ? CrewColors.color(member?.colorIndex ?? 0) : JarvisPalette.cyan)
+                               tint: isGroup ? CrewColors.color(member?.colorIndex ?? 0) : JarvisPalette.cyan,
+                               unit: def?.loadMode.row ?? "", exerciseName: def?.name ?? exercise.name)
                     }
                     HStack(spacing: 10) {
                         Button { engine.addSet(ex: index, lane: l) } label: { Label("Série", systemImage: "plus") }
@@ -134,12 +162,18 @@ struct ExerciseCard: View {
         .sheet(isPresented: $showMachine) {
             MachineSheet(exerciseID: exercise.exerciseID)
         }
+        .sheet(isPresented: $showHistory) {
+            ExerciseHistorySheet(exerciseID: exercise.exerciseID)
+        }
+        .sheet(isPresented: $showDemo) {
+            ExerciseDemoSheet(exerciseID: exercise.exerciseID)
+        }
     }
 
     private var header: some View {
         HStack {
             Text("Série").frame(width: 38, alignment: .leading)
-            Text("kg").frame(maxWidth: .infinity)
+            Text(def.map { "kg \($0.loadMode.row)" } ?? "kg").frame(maxWidth: .infinity)
             Text(def?.timed == true ? "Sec" : "Reps").frame(maxWidth: .infinity)
             Text("").frame(width: 52)
         }
@@ -162,11 +196,42 @@ struct SetRow: View {
     let number: String
     let set: ActiveSet
     var tint: Color = JarvisPalette.cyan
+    /// "/ haltère", "barre incl."…
+    var unit = ""
+    var exerciseName = ""
     @Environment(WorkoutEngine.self) private var engine
     @State private var weightText = ""
     @State private var repsText = ""
+    @State private var showSevens = false
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            row
+            if let note = detail {
+                Text(note).font(.caption2).foregroundStyle(set.adjusted != nil && !set.done ? JarvisPalette.gold : .secondary)
+                    .padding(.leading, 46)
+            }
+        }
+        .sheet(isPresented: $showSevens) {
+            SevensGuideSheet(exerciseName: exerciseName, weight: set.weight ?? 0, unit: unit) {
+                engine.setReps(SetTechnique.sevensFullReps, ex: ex, lane: lane, set: index)
+                if !set.done { engine.toggle(ex: ex, lane: lane, set: index) }
+            }
+        }
+    }
+
+    /// Last time on this set, and why Jarvis changed it.
+    private var detail: String? {
+        var parts: [String] = []
+        if set.isSevens { parts.append("7 reps · 7 demi-reps · 7 s bloqué · 7 reps") }
+        if let lw = set.lastWeight, let lr = set.lastReps, !set.isWarmup, !set.isSevens {
+            parts.append("Dernière fois : \(Fmt.kg(lw)) × \(lr)")
+        }
+        if let a = set.adjusted, !set.done { parts.append(a) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private var row: some View {
         HStack(spacing: 8) {
             Text(number)
                 .mono(17, .bold)
@@ -174,15 +239,32 @@ struct SetRow: View {
                 .frame(width: 38, alignment: .leading)
                 .accessibilityLabel(set.isWarmup ? "Échauffement" : "Série \(number)")
             field($weightText, placeholder: "0", keyboard: .decimalPad)
+                .overlay(alignment: .bottom) {
+                    if !unit.isEmpty {
+                        Text(unit).font(.system(size: 9, weight: .bold)).foregroundStyle(JarvisPalette.gold.opacity(0.9)).padding(.bottom, 2)
+                    }
+                }
                 .onChange(of: weightText) {
                     let v = Num.double(weightText)
                     if v != set.weight { engine.setWeight(v, ex: ex, lane: lane, set: index) }
                 }
-            field($repsText, placeholder: "\(set.targetReps)", keyboard: .numberPad)
-                .onChange(of: repsText) {
-                    let v = Int(repsText)
-                    if v != set.reps { engine.setReps(v, ex: ex, lane: lane, set: index) }
+            if set.isSevens && !set.done {
+                Button { showSevens = true } label: {
+                    Label("7-7-7-7", systemImage: "play.fill")
+                        .font(.subheadline.weight(.heavy))
+                        .foregroundStyle(Color.black)
+                        .frame(maxWidth: .infinity, minHeight: 46)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(JarvisPalette.gold))
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Lancer le guide 7-7-7-7")
+            } else {
+                field($repsText, placeholder: "\(set.targetReps)", keyboard: .numberPad)
+                    .onChange(of: repsText) {
+                        let v = Int(repsText)
+                        if v != set.reps { engine.setReps(v, ex: ex, lane: lane, set: index) }
+                    }
+            }
             Button {
                 engine.toggle(ex: ex, lane: lane, set: index)
             } label: {

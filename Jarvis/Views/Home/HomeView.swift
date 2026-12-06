@@ -144,7 +144,7 @@ struct HomeView: View {
                 action("percent", "Séries à \(Int(((profile?.defaultPercent ?? 0.65) * 100).rounded())) %", JarvisPalette.cyan) { showPercent = true }
                 action("camera.viewfinder", "PR par photo", JarvisPalette.gold) { showImport = true }
                 action("person.2.fill", "Amis & séances à plusieurs", JarvisPalette.green) { showFriends = true }
-                action("waveform.circle", "Demander à Jarvis", CrewColors.color(3)) { tab = .coach }
+                action("waveform.circle", "Demander à Titan", CrewColors.color(3)) { tab = .coach }
             }
         }
     }

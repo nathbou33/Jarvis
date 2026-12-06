@@ -62,7 +62,7 @@ struct PercentSheet: View {
                         table(orm)
                     } else {
                         EmptyState(symbol: "questionmark.circle", title: "1RM inconnu",
-                                   text: "Entre ton max ci-dessus, ou ajoute un record dans l'onglet Records : Jarvis calculera tout.")
+                                   text: "Entre ton max ci-dessus, ou ajoute un record dans l'onglet Records : Titan calculera tout.")
                     }
                 }
                 .padding(20)

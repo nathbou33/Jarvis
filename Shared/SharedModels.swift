@@ -138,6 +138,12 @@ struct WatchWorkoutState: Codable, Equatable {
     var volume: Double = 0
     var upcoming: [WatchUpcoming] = []
     var cardio: WatchCardio?
+    /// "par haltère", "total, barre comprise"…
+    var loadLabel = ""
+    /// "sevens" for a 7-7-7-7 set.
+    var technique = ""
+    /// Time the user has to leave the gym.
+    var deadline: Date?
 
     static let idle = WatchWorkoutState(active: false, workoutName: "", exerciseName: "", setNumber: 0, totalSets: 0, weight: 0, reps: 0,
                                         restEnd: nil, doneSets: 0, allSets: 0)

@@ -104,7 +104,7 @@ struct PhotoImportView: View {
             VStack(spacing: 10) {
                 Image(systemName: "camera.viewfinder").font(.system(size: 46)).foregroundStyle(JarvisPalette.gold).glow(JarvisPalette.gold)
                 Text("Photo de ton carnet, d'un tableau ou une capture d'une autre app").font(.subheadline).foregroundStyle(.white).multilineTextAlignment(.center)
-                Text("Jarvis lit les exercices, les charges et les reps, calcule ton 1RM et prépare tes séries.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Text("Titan lit les exercices, les charges et les reps, calcule ton 1RM et prépare tes séries.").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             .padding(28)
@@ -183,7 +183,7 @@ struct PhotoImportView: View {
             HStack(spacing: 10) {
                 Image(systemName: "sparkles")
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(source == .ai ? "Relancer l'analyse IA" : "Analyse approfondie par Jarvis IA").font(.subheadline.weight(.bold))
+                    Text(source == .ai ? "Relancer l'analyse IA" : "Analyse approfondie par Titan IA").font(.subheadline.weight(.bold))
                     Text(hasKey ? "Écriture manuscrite, photos difficiles : Claude lit tout" : "Ajoute ta clé API Claude dans Réglages")
                         .font(.caption2).foregroundStyle(.secondary)
                 }
@@ -216,7 +216,7 @@ struct PhotoImportView: View {
                          trailing: source == .ai ? "Lu par l'IA" : source == .manual ? "Texte collé" : "Lu sur l'iPhone")
             Text("Vérifie et corrige avant d'enregistrer. Décoche ce que tu ne veux pas garder.").font(.caption).foregroundStyle(.secondary)
             if unknownCount > 0 {
-                Label("\(unknownCount) exercice\(unknownCount > 1 ? "s" : "") inconnu\(unknownCount > 1 ? "s" : "") de Jarvis : ils seront enregistrés avec leur nom, ou touche le nom pour choisir l'exercice.",
+                Label("\(unknownCount) exercice\(unknownCount > 1 ? "s" : "") inconnu\(unknownCount > 1 ? "s" : "") de Titan : ils seront enregistrés avec leur nom, ou touche le nom pour choisir l'exercice.",
                       systemImage: "questionmark.circle")
                     .font(.caption).foregroundStyle(JarvisPalette.gold)
             }
@@ -278,7 +278,7 @@ struct PhotoImportView: View {
         guard let img = image, let jpeg = PRPhotoReader.jpegForAI(img) else { return }
         error = nil
         busy = true
-        status = "Jarvis analyse la photo…"
+        status = "Titan analyse la photo…"
         defer { busy = false }
         do {
             let found = try await ClaudeClient().extractRecords(jpeg: jpeg, ocrText: rawLines.prefix(120).joined(separator: "\n"))

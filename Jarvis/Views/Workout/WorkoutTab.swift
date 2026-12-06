@@ -35,7 +35,7 @@ struct WorkoutPicker: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Quelle séance ?").hud(30, .heavy).foregroundStyle(.white)
-                Text("Tu choisis la durée à l'étape suivante : Jarvis ajuste les exercices, les séries et les repos pour tenir pile dans le temps.")
+                Text("Tu choisis la durée à l'étape suivante : Titan ajuste les exercices, les séries et les repos pour tenir pile dans le temps.")
                     .font(.subheadline).foregroundStyle(.secondary)
                 let next = Brain.nextTemplate(templates, sessions: sessions)
                 ForEach(templates) { t in
@@ -139,6 +139,18 @@ struct ActiveWorkoutView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     header(w)
+                    GymToolsBar()
+                    if let tip = engine.tip {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "wand.and.stars").foregroundStyle(JarvisPalette.gold)
+                            Text(tip).font(.caption.weight(.semibold)).foregroundStyle(.white)
+                            Spacer()
+                            Button { engine.tip = nil } label: { Image(systemName: "xmark").font(.caption) }
+                                .accessibilityLabel("Masquer")
+                        }
+                        .padding(12)
+                        .glass(cornerRadius: 14, tint: JarvisPalette.gold)
+                    }
                     CrewLivePanel()
                     ForEach(w.cardio.filter { $0.placement == .start }) { CardioCard(block: $0) }
                     ForEach(Array(w.exercises.enumerated()), id: \.element.id) { i, e in
@@ -226,9 +238,10 @@ struct ActiveWorkoutView: View {
                 let end = ctx.date.addingTimeInterval(SessionPlanner.remainingSeconds(w))
                 HStack(spacing: 6) {
                     Image(systemName: "flag.checkered").foregroundStyle(JarvisPalette.cyan)
-                    Text("Fin estimée \(end.formatted(date: .omitted, time: .shortened))").font(.caption.weight(.semibold)).foregroundStyle(.white)
-                    if let t = w.targetMinutes {
-                        let goal = w.start.addingTimeInterval(Double(t) * 60)
+                    Text("Fin estimée \(end.formatted(date: .omitted, time: .shortened))\(w.deadline.map { " · limite \($0.formatted(date: .omitted, time: .shortened))" } ?? "")")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.white)
+                    if w.deadline != nil || w.targetMinutes != nil {
+                        let goal = w.deadline ?? w.start.addingTimeInterval(Double(w.targetMinutes ?? 0) * 60)
                         let diff = Int((end.timeIntervalSince(goal) / 60).rounded())
                         Text(diff > 2 ? "· \(diff) min de retard" : diff < -2 ? "· \(-diff) min d'avance" : "· dans les temps")
                             .font(.caption.weight(.semibold))

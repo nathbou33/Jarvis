@@ -17,6 +17,7 @@ struct SettingsView: View {
     @AppStorage(Prefs.warmupsKey) private var warmups = true
     @AppStorage(Prefs.minutesKey) private var minutes = 60
     @AppStorage(Prefs.absKey) private var abs = true
+    @AppStorage(Prefs.sevensKey) private var sevens = "off"
     @AppStorage(Prefs.cardioModeKey) private var cardioMode = CardioMode.off.rawValue
     @AppStorage(Prefs.cardioMinutesKey) private var cardioMinutes = 10
     @AppStorage(Prefs.cardioPlacementKey) private var cardioPlacement = CardioPlacement.end.rawValue
@@ -32,6 +33,7 @@ struct SettingsView: View {
                     programSection(p)
                     workoutSection
                     cardioSection
+                    MusicSettingsSection()
                     RemindersSection()
                     healthSection(p)
                 }
@@ -54,7 +56,7 @@ struct SettingsView: View {
                 Button("Régénérer", role: .destructive) { regenerate() }
                 Button("Annuler", role: .cancel) {}
             } message: {
-                Text("Jarvis recrée les séances avec les machines de ta salle active. Tes modifications du programme seront remplacées ; ton historique et tes records sont conservés.")
+                Text("Titan recrée les séances avec les machines de ta salle active. Tes modifications du programme seront remplacées ; ton historique et tes records sont conservés.")
             }
         }
     }
@@ -83,7 +85,7 @@ struct SettingsView: View {
         } header: {
             Text("Ma salle")
         } footer: {
-            Text("Touche le rond pour choisir la salle active. Jarvis ne propose que les exercices faisables avec son matériel.")
+            Text("Touche le rond pour choisir la salle active. Titan ne propose que les exercices faisables avec son matériel.")
         }
     }
 
@@ -106,11 +108,16 @@ struct SettingsView: View {
                 .tint(JarvisPalette.cyan)
             Toggle(isOn: $voice) { Label("Coach vocal", systemImage: "speaker.wave.2.fill") }
                 .tint(JarvisPalette.cyan)
+            Picker(selection: $sevens) {
+                Text("Désactivée").tag("off")
+                Text("Dernière série des exos d'isolation").tag("lastIsolation")
+                Text("Dernière série de chaque exo").tag("lastAll")
+            } label: { Label("Méthode 7-7-7-7", systemImage: "7.circle") }
             Button { showFriends = true } label: { Label("Mes amis d'entraînement", systemImage: "person.2.fill") }
         } header: {
             Text("Séances")
         } footer: {
-            Text("La durée se change aussi avant chaque séance. Le coach vocal annonce la série suivante, la charge et la fin du repos dans tes écouteurs (la musique baisse pendant qu'il parle).")
+            Text("7-7-7-7 : 7 reps complètes, 7 demi-reps, 7 secondes bloqué, 7 reps complètes, à environ 65 % de ta charge habituelle. Activable aussi exercice par exercice (menu ⋯). La durée se change aussi avant chaque séance. Le coach vocal annonce la série suivante, la charge et la fin du repos dans tes écouteurs (la musique baisse pendant qu'il parle).")
         }
     }
 
@@ -161,7 +168,7 @@ struct SettingsView: View {
         } header: {
             Text("Santé & Apple Watch")
         } footer: {
-            Text("Enregistre tes séances (durée, calories, fréquence cardiaque avec la montre) et ton poids dans Santé. Sur la Watch, ouvre Jarvis pour suivre la séance au poignet.")
+            Text("Enregistre tes séances (durée, calories, fréquence cardiaque avec la montre) et ton poids dans Santé. Sur la Watch, ouvre Titan pour suivre la séance au poignet.")
         }
     }
 
@@ -189,7 +196,7 @@ struct SettingsView: View {
                 .disabled(apiKey.trimmingCharacters(in: .whitespaces).count < 20)
             }
         } header: {
-            Text("Jarvis IA (Claude)")
+            Text("Titan IA (Claude)")
         } footer: {
             Text("Active le coach et la lecture IA des photos. Crée une clé sur console.anthropic.com (facturée à l'usage, quelques centimes par question). La clé reste chiffrée sur cet iPhone et n'est envoyée qu'à Anthropic.")
         }

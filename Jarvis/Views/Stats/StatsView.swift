@@ -49,7 +49,7 @@ struct StatsView: View {
                     Text("Progrès").hud(32, .heavy).foregroundStyle(.white)
                     if sessions.isEmpty {
                         EmptyState(symbol: "chart.xyaxis.line", title: "Pas encore de données",
-                                   text: "Termine ta première séance : Jarvis tracera tes courbes de force, ton volume et tes séries par muscle.")
+                                   text: "Termine ta première séance : Titan tracera tes courbes de force, ton volume et tes séries par muscle.")
                     } else {
                         totals
                         volumeChart

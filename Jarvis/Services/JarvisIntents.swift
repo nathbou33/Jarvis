@@ -8,12 +8,12 @@ struct StartWorkoutIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard let engine = WorkoutEngine.current else { return .result(dialog: "Ouvre Jarvis une première fois.") }
+        guard let engine = WorkoutEngine.current else { return .result(dialog: "Ouvre Titan une première fois.") }
         if engine.active != nil { return .result(dialog: "Une séance est déjà en cours.") }
         if let name = engine.quickStart(templateID: nil, minutes: nil) {
             return .result(dialog: "C'est parti : \(name).")
         }
-        return .result(dialog: "Crée d'abord ton programme dans Jarvis.")
+        return .result(dialog: "Crée d'abord ton programme dans Titan.")
     }
 }
 

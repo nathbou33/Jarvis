@@ -41,7 +41,7 @@ struct WeekWidget: Widget {
                     }
                 }
         }
-        .configurationDisplayName("Semaine Jarvis")
+        .configurationDisplayName("Semaine Titan")
         .description("Séances de la semaine, série en cours et prochaine séance.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
@@ -64,7 +64,7 @@ struct WeekWidgetView: View {
             .gaugeStyle(.accessoryCircularCapacity)
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 1) {
-                Text("JARVIS · \(s.done)/\(s.target)").font(.headline).widgetAccentable()
+                Text("TITAN · \(s.done)/\(s.target)").font(.headline).widgetAccentable()
                 Text(s.nextWorkout).font(.caption).lineLimit(1)
                 Text(s.streakWeeks > 0 ? "\(s.streakWeeks) sem. d'affilée" : "Cette semaine").font(.caption2)
             }

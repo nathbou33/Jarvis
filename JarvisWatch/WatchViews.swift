@@ -75,7 +75,7 @@ struct WatchHomeView: View {
                     }
                 }
             }
-            .navigationTitle("Jarvis")
+            .navigationTitle("Titan")
         }
     }
 
@@ -113,8 +113,8 @@ struct WatchWaitingView: View {
                 Image(systemName: "dumbbell.fill").font(.title3).foregroundStyle(JarvisPalette.cyan)
             }
             .frame(width: 60, height: 60)
-            Text("JARVIS").font(.system(size: 18, weight: .heavy)).fontWidth(.expanded)
-            Text(model.reachable ? "Synchronisation avec l'iPhone…" : "Ouvre Jarvis sur ton iPhone une première fois.")
+            Text("TITAN").font(.system(size: 18, weight: .heavy)).fontWidth(.expanded)
+            Text(model.reachable ? "Synchronisation avec l'iPhone…" : "Ouvre Titan sur ton iPhone une première fois.")
                 .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button("Actualiser") { model.refresh() }
         }
@@ -209,19 +209,22 @@ struct WatchSetView: View {
             } else {
                 VStack(spacing: 5) {
                     HStack {
-                        Text(s.isWarmup ? "ÉCHAUFFEMENT" : "SÉRIE \(s.setNumber)/\(s.totalSets)")
+                        Text(s.isWarmup ? "ÉCHAUFFEMENT" : s.technique == "sevens" ? "7-7-7-7" : "SÉRIE \(s.setNumber)/\(s.totalSets)")
                             .font(.system(size: 11, weight: .heavy)).fontWidth(.expanded)
                             .foregroundStyle(s.isWarmup ? JarvisPalette.gold : JarvisPalette.cyan)
                         Spacer()
                         Text("\(s.doneSets)/\(s.allSets)").font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
                     }
                     Text(s.exerciseName).font(.headline).lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
+                    if !s.loadLabel.isEmpty && weight > 0 {
+                        Text("kg \(s.loadLabel)").font(.system(size: 10, weight: .semibold)).foregroundStyle(JarvisPalette.gold)
+                    }
                     HStack(spacing: 4) {
                         valueBox(weight <= 0 ? "PDC" : Fmt.kg(weight, unit: false), unit: weight <= 0 ? "" : "kg", field: .weight)
                             .digitalCrownRotation($weight, from: 0, through: 500, by: max(0.5, s.increment), sensitivity: .low,
                                                   isContinuous: false, isHapticFeedbackEnabled: true)
                         Text("×").foregroundStyle(.secondary)
-                        valueBox("\(Int(reps))", unit: s.isTimed ? "s" : "reps", field: .reps)
+                        valueBox("\(Int(reps))", unit: s.isTimed ? "s" : (s.technique == "sevens" ? "reps pleines" : "reps"), field: .reps)
                             .digitalCrownRotation($reps, from: 0, through: s.isTimed ? 600 : 100, by: s.isTimed ? 5 : 1, sensitivity: .low,
                                                   isContinuous: false, isHapticFeedbackEnabled: true)
                     }
@@ -406,6 +409,11 @@ struct WatchMetricsView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(Fmt.clock((s.workoutStart ?? w.startDate).map { ctx.date.timeIntervalSince($0) } ?? 0))
                         .font(.system(size: 30, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(JarvisPalette.gold)
+                    if let d = s.deadline {
+                        Label("Départ \(d.formatted(date: .omitted, time: .shortened)) · \(max(0, Int(d.timeIntervalSince(ctx.date) / 60))) min",
+                              systemImage: "door.left.hand.open")
+                            .font(.caption2.weight(.semibold)).foregroundStyle(d.timeIntervalSince(ctx.date) < 600 ? JarvisPalette.red : JarvisPalette.cyan)
+                    }
                     Label(w.heartRate > 0 ? "\(Int(w.heartRate)) bpm" : "— bpm", systemImage: "heart.fill")
                         .font(.system(size: 20, weight: .semibold, design: .rounded)).foregroundStyle(JarvisPalette.red)
                         .symbolEffect(.pulse, isActive: w.heartRate > 0)

@@ -174,6 +174,90 @@ struct ExerciseDef: Identifiable, Hashable {
     /// Subtitle: the French description when the name is the machine's English name.
     var subtitle: String { fr == name ? "" : fr }
     var isMachine: Bool { !equipment.contains { [.barbell, .dumbbells, .ezBar, .kettlebells, .bodyweight, .pullUpBar, .dipStation].contains($0) } }
+
+    /// What the weight written for each set means: per dumbbell, per arm, the whole bar… (the user can change it per machine).
+    var loadMode: LoadMode { MachineStore.shared.loadModes[id] ?? defaultLoadMode }
+
+    var defaultLoadMode: LoadMode {
+        if assisted { return .assisted }
+        if timed && !equipment.contains(.dumbbells) && !equipment.contains(.kettlebells) { return .bodyweight }
+        if LoadMode.oneWeight.contains(id) { return .total }
+        if LoadMode.oneArm.contains(id) { return .perArm }
+        if equipment.contains(.dumbbells) || equipment.contains(.kettlebells) { return .perDumbbell }
+        if equipment.contains(.dualCable) { return .perSide }
+        if equipment.contains(.barbell) || equipment.contains(.ezBar) || equipment.contains(.trapBar) { return .barbell }
+        if equipment.contains(.smithMachine) { return .plates }
+        if equipment.allSatisfy({ [.bodyweight, .pullUpBar, .dipStation, .suspensionTrainer, .flatBench, .declineBench, .backExtension, .kneeRaiseStation, .abWheel].contains($0) }) { return .bodyweight }
+        if equipment.contains(where: { [.legPress, .hackSquat, .tBarRow, .landmine].contains($0) }) { return .plates }
+        return .stack
+    }
+}
+
+/// How to read a weight. Shown next to every set so nobody wonders whether it is per arm or in total.
+enum LoadMode: String, CaseIterable, Identifiable, Codable {
+    case barbell, total, perDumbbell, perArm, perSide, stack, plates, bodyweight, assisted
+    var id: String { rawValue }
+
+    /// Next to the weight of a set.
+    var short: String {
+        switch self {
+        case .barbell: "total, barre comprise"
+        case .total: "total"
+        case .perDumbbell: "par haltère"
+        case .perArm: "par bras"
+        case .perSide: "par côté"
+        case .stack: "total (plaque machine)"
+        case .plates: "disques ajoutés, total"
+        case .bodyweight: "lest ajouté"
+        case .assisted: "assistance"
+        }
+    }
+
+    /// Under the weight of each set.
+    var row: String {
+        switch self {
+        case .barbell: "barre incl."
+        case .total: "total"
+        case .perDumbbell: "/ haltère"
+        case .perArm: "/ bras"
+        case .perSide: "/ côté"
+        case .stack: "total"
+        case .plates: "disques"
+        case .bodyweight: "lest"
+        case .assisted: "aide"
+        }
+    }
+
+    /// Settings picker.
+    var label: String {
+        switch self {
+        case .barbell: "Total, barre comprise (barre olympique = 20 kg)"
+        case .total: "Poids total (une seule charge)"
+        case .perDumbbell: "Par haltère (chaque main)"
+        case .perArm: "Par bras (exercice à un bras)"
+        case .perSide: "Par côté (chaque poulie / chaque bras de la machine)"
+        case .stack: "Total affiché sur la machine"
+        case .plates: "Disques ajoutés au total (sans la barre / le chariot)"
+        case .bodyweight: "Poids du corps + lest éventuel"
+        case .assisted: "Assistance (plus c'est lourd, plus c'est facile)"
+        }
+    }
+
+    /// Words for the voice coach ("22 kilos par haltère").
+    var spoken: String {
+        switch self {
+        case .perDumbbell: " par haltère"
+        case .perArm: " par bras"
+        case .perSide: " de chaque côté"
+        case .assisted: " d'assistance"
+        default: ""
+        }
+    }
+
+    /// Exercises done with a single weight held with both hands.
+    static let oneWeight: Set<String> = ["gobletSquat", "kettlebellSwing", "dbOverhead", "landminePress", "dbPullover"]
+    /// Exercises done one arm at a time: the weight is the one of one arm.
+    static let oneArm: Set<String> = ["dbRow", "singleArmPulldown", "concentrationCurl", "bayesianCurl", "cableLateral", "kickback", "cableKickback"]
 }
 
 /// What the user writes about the machines of their gym: the name on the machine and the settings (seat, back pad…).
@@ -183,13 +267,44 @@ final class MachineStore {
     static let shared = MachineStore()
     private static let namesKey = "jarvis.customNames"
     private static let notesKey = "jarvis.machineNotes"
+    private static let loadKey = "jarvis.loadModes"
+    private static let photosKey = "jarvis.exercisePhotos"
 
     private(set) var names: [String: String]
     private(set) var notes: [String: String]
+    private(set) var loadModes: [String: LoadMode]
+    /// Exercises with the user's own photo (saved in Documents/ExercisePhotos/<id>.jpg).
+    private(set) var photos: Set<String>
 
     init() {
         names = (UserDefaults.standard.dictionary(forKey: Self.namesKey) as? [String: String]) ?? [:]
         notes = (UserDefaults.standard.dictionary(forKey: Self.notesKey) as? [String: String]) ?? [:]
+        let raw = (UserDefaults.standard.dictionary(forKey: Self.loadKey) as? [String: String]) ?? [:]
+        loadModes = raw.compactMapValues(LoadMode.init(rawValue:))
+        photos = Set(UserDefaults.standard.stringArray(forKey: Self.photosKey) ?? [])
+    }
+
+    func setLoadMode(_ mode: LoadMode?, for id: String) {
+        loadModes[id] = mode == ExerciseLibrary.def(id)?.defaultLoadMode ? nil : mode
+        UserDefaults.standard.set(loadModes.mapValues(\.rawValue), forKey: Self.loadKey)
+    }
+
+    static func photoURL(_ id: String) -> URL {
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("ExercisePhotos", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent(id + ".jpg")
+    }
+
+    func setPhoto(_ jpeg: Data?, for id: String) {
+        let url = Self.photoURL(id)
+        if let jpeg {
+            try? jpeg.write(to: url, options: .atomic)
+            photos.insert(id)
+        } else {
+            try? FileManager.default.removeItem(at: url)
+            photos.remove(id)
+        }
+        UserDefaults.standard.set(Array(photos), forKey: Self.photosKey)
     }
 
     func setName(_ name: String?, for id: String) {

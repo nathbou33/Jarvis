@@ -36,7 +36,7 @@ private struct CardFooter: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "circle.hexagongrid.fill").foregroundStyle(JarvisPalette.cyan)
-            Text("JARVIS").font(.system(size: 12, weight: .heavy)).fontWidth(.expanded).foregroundStyle(.white)
+            Text("TITAN").font(.system(size: 12, weight: .heavy)).fontWidth(.expanded).foregroundStyle(.white)
             Spacer()
             Text("Coach de musculation").font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
         }
@@ -196,7 +196,7 @@ struct ShareCardButton<Card: View>: View {
     var body: some View {
         Group {
             if let image {
-                ShareLink(item: image, preview: SharePreview("Jarvis", image: image)) {
+                ShareLink(item: image, preview: SharePreview("Titan", image: image)) {
                     Label(title, systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
                 }
             } else {

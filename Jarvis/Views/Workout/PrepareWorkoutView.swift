@@ -32,6 +32,11 @@ struct PrepareWorkoutView: View {
     @Query private var records: [PersonalRecord]
     @Query(sort: \Friend.createdAt) private var friends: [Friend]
     @AppStorage(Prefs.minutesKey) private var minutes = 60
+    /// "deadline": the user says when they have to leave; "duration": a number of minutes.
+    @AppStorage(Prefs.planModeKey) private var planMode = "deadline"
+    @AppStorage(Prefs.changeMinutesKey) private var changeMinutes = 0
+    @State private var arrival = Date()
+    @State private var leaveAt = PrepareWorkoutView.defaultLeaveAt()
     @AppStorage(Prefs.warmupsKey) private var warmups = true
     @State private var mode: CrewMode = .solo
     @State private var selectedFriends: Set<UUID> = []
@@ -43,6 +48,31 @@ struct PrepareWorkoutView: View {
     @State private var cardioKind: CardioKind
     @State private var cardioMinutes: Int
     @State private var cardioPlacement: CardioPlacement
+
+    /// The leave time used last time if it is still ahead today, else in one hour.
+    static func defaultLeaveAt() -> Date {
+        let cal = Calendar.current
+        let now = Date()
+        if let saved = UserDefaults.standard.object(forKey: Prefs.leaveAtKey) as? Int,
+           let d = cal.date(bySettingHour: saved / 60, minute: saved % 60, second: 0, of: now), d.timeIntervalSince(now) >= 25 * 60 {
+            return d
+        }
+        let t = now.addingTimeInterval(3600)
+        let m = cal.component(.minute, from: t)
+        return cal.date(byAdding: .minute, value: (5 - m % 5) % 5, to: t) ?? t
+    }
+
+    private var isDeadline: Bool { planMode == "deadline" }
+
+    /// When the workout has to be over (time to get changed taken off).
+    private var endBy: Date { leaveAt.addingTimeInterval(-Double(changeMinutes) * 60) }
+
+    /// Minutes Jarvis fills: until the leave time, counted from the arrival (or from now if it's later).
+    private var effectiveMinutes: Int {
+        guard isDeadline else { return minutes }
+        let from = max(arrival, Date())
+        return max(15, Int(endBy.timeIntervalSince(from) / 60))
+    }
 
     init(template: WorkoutTemplate) {
         self.template = template
@@ -81,7 +111,7 @@ struct PrepareWorkoutView: View {
         if abs && !hasCore {
             base += SessionPlanner.core(equipment: equipment, excluding: Set(base.map(\.exerciseID)))
         }
-        let strengthMinutes = max(10, minutes - (cardioOn ? cardioMinutes : 0))
+        let strengthMinutes = max(10, effectiveMinutes - (cardioOn ? cardioMinutes : 0))
         var p = SessionPlanner.fit(base, minutes: strengthMinutes, equipment: equipment,
                                    priorities: profiles.first?.priorityGroups ?? [], warmups: warmups, people: people)
         if cardioOn { p.minutes += cardioMinutes }
@@ -130,6 +160,21 @@ struct PrepareWorkoutView: View {
 
     private var durationPicker: some View {
         Card {
+            Picker("Mode", selection: $planMode) {
+                Text("Heure de départ").tag("deadline")
+                Text("Durée").tag("duration")
+            }
+            .pickerStyle(.segmented)
+            if isDeadline { deadlinePicker } else { minutesPicker }
+            Toggle("Séries d'échauffement auto", isOn: $warmups).tint(JarvisPalette.cyan).font(.subheadline)
+            if !hasCore {
+                Toggle("Abdos en fin de séance", isOn: $abs).tint(JarvisPalette.cyan).font(.subheadline)
+            }
+        }
+    }
+
+    private var minutesPicker: some View {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
                 HUDLabel("Durée de la séance")
                 Spacer()
@@ -155,9 +200,46 @@ struct PrepareWorkoutView: View {
                     }
                 }
             }
-            Toggle("Séries d'échauffement auto", isOn: $warmups).tint(JarvisPalette.cyan).font(.subheadline)
-            if !hasCore {
-                Toggle("Abdos en fin de séance", isOn: $abs).tint(JarvisPalette.cyan).font(.subheadline)
+        }
+    }
+
+    /// "I arrived at 18:05, I must leave at 19:30": Jarvis fills the time in between.
+    private var deadlinePicker: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            DatePicker("Arrivé à la salle", selection: $arrival, displayedComponents: .hourAndMinute)
+                .font(.subheadline)
+            DatePicker("Je dois partir à", selection: $leaveAt, displayedComponents: .hourAndMinute)
+                .font(.subheadline.weight(.semibold))
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach([45, 60, 75, 90, 120], id: \.self) { m in
+                        Button {
+                            leaveAt = max(arrival, Date()).addingTimeInterval(Double(m + changeMinutes) * 60)
+                            Haptic.tap()
+                        } label: {
+                            Text(m >= 60 ? (m % 60 == 0 ? "+\(m / 60) h" : "+\(m / 60) h \(m % 60)") : "+\(m) min")
+                                .font(.subheadline.weight(.bold))
+                                .padding(.horizontal, 14).padding(.vertical, 8)
+                                .foregroundStyle(JarvisPalette.cyan)
+                                .background(Capsule().fill(JarvisPalette.cyan.opacity(0.1)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            Stepper(changeMinutes == 0 ? "Pas de temps pour me changer" : "Garder \(changeMinutes) min pour me changer",
+                    value: $changeMinutes, in: 0...30, step: 5)
+                .font(.subheadline)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("\(effectiveMinutes)").mono(52, .heavy).foregroundStyle(.white).glow()
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("min de séance").font(.subheadline).foregroundStyle(.secondary)
+                    Text("fini avant \(endBy.formatted(date: .omitted, time: .shortened))").font(.caption.weight(.semibold)).foregroundStyle(JarvisPalette.cyan)
+                }
+            }
+            if endBy.timeIntervalSince(max(arrival, Date())) < 15 * 60 {
+                Label("Moins de 15 min : Titan prévoit une séance express de 15 min.", systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(JarvisPalette.gold)
             }
         }
     }
@@ -231,7 +313,7 @@ struct PrepareWorkoutView: View {
                     .buttonStyle(.plain)
                 }
             case .twoPhones:
-                Text("Ton ami ouvre Jarvis › Séance › « Rejoindre un ami ». Vos iPhone se connectent sans internet : même séance, chacun ses charges, progression en direct.")
+                Text("Ton ami ouvre Titan › Séance › « Rejoindre un ami ». Vos iPhone se connectent sans internet : même séance, chacun ses charges, progression en direct.")
                     .font(.caption).foregroundStyle(.secondary)
                 if link.nearby.isEmpty {
                     HStack(spacing: 10) {
@@ -266,7 +348,7 @@ struct PrepareWorkoutView: View {
         return VStack(alignment: .leading, spacing: 10) {
             SectionTitle(title: "Programme ajusté", trailing: "≈ \(p.minutes) min")
             if !p.removed.isEmpty {
-                Label("Retiré pour tenir \(minutes) min : \(p.removed.joined(separator: ", "))", systemImage: "minus.circle")
+                Label("Retiré pour tenir \(effectiveMinutes) min : \(p.removed.joined(separator: ", "))", systemImage: "minus.circle")
                     .font(.caption).foregroundStyle(JarvisPalette.gold)
             }
             if let c = cardioBlock {
@@ -306,7 +388,9 @@ struct PrepareWorkoutView: View {
                 Button {
                     launch(remote: [])
                 } label: {
-                    Label("Lancer · fin vers \(Date().addingTimeInterval(Double(plan.minutes) * 60).formatted(date: .omitted, time: .shortened))", systemImage: "play.fill")
+                    Label(isDeadline ? "Lancer · fini avant \(endBy.formatted(date: .omitted, time: .shortened))"
+                                     : "Lancer · fin vers \(Date().addingTimeInterval(Double(plan.minutes) * 60).formatted(date: .omitted, time: .shortened))",
+                          systemImage: "play.fill")
                 }
                 .buttonStyle(.neon)
                 .disabled(mode == .samePhone && selectedFriends.isEmpty)
@@ -325,14 +409,18 @@ struct PrepareWorkoutView: View {
         let p = plan
         inviting = peer.displayName
         link.invite(peer, plan: CrewPlan(hostName: profiles.first?.name ?? "Ton ami", workoutName: template.name,
-                                         isOptional: template.isOptional, exercises: p.exercises, targetMinutes: minutes))
+                                         isOptional: template.isOptional, exercises: p.exercises, targetMinutes: effectiveMinutes))
     }
 
     private func launch(remote: [String]) {
         let chosen = mode == .samePhone ? friends.filter { selectedFriends.contains($0.id) } : []
         engine.start(name: template.name, templateID: template.id, isOptional: template.isOptional, plan: plan.exercises,
-                     targetMinutes: minutes, friends: chosen, sessions: sessions, records: records, profile: profiles.first,
-                     remotePartners: remote, cardio: cardioBlock.map { [$0] } ?? [])
+                     targetMinutes: effectiveMinutes, friends: chosen, sessions: sessions, records: records, profile: profiles.first,
+                     remotePartners: remote, cardio: cardioBlock.map { [$0] } ?? [], deadline: isDeadline ? endBy : nil)
+        if isDeadline {
+            let c = Calendar.current.dateComponents([.hour, .minute], from: leaveAt)
+            UserDefaults.standard.set((c.hour ?? 0) * 60 + (c.minute ?? 0), forKey: Prefs.leaveAtKey)
+        }
         if remote.isEmpty && mode != .twoPhones { link.stop() }
         dismiss()
     }

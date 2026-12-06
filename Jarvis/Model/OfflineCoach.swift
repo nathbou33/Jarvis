@@ -143,7 +143,7 @@ enum OfflineCoach {
 
         // Back from a break.
         if let last = sorted.first, Date().timeIntervalSince(last.date) > 10 * 86400 {
-            out.append(Insight(kind: .info, title: "Reprise après \(Int(Date().timeIntervalSince(last.date) / 86400)) jours", text: "Reprends à ~90 % de tes charges la première séance : Jarvis le fait déjà dans ses conseils, ne force pas.", symbol: "arrow.uturn.forward"))
+            out.append(Insight(kind: .info, title: "Reprise après \(Int(Date().timeIntervalSince(last.date) / 86400)) jours", text: "Reprends à ~90 % de tes charges la première séance : Titan le fait déjà dans ses conseils, ne force pas.", symbol: "arrow.uturn.forward"))
         }
 
         // Protein.
@@ -152,7 +152,7 @@ enum OfflineCoach {
         }
 
         if sessions.isEmpty {
-            out.append(Insight(kind: .info, title: "Bienvenue", text: "Fais ta première séance : Jarvis analysera tes charges, ta récupération et tes progrès ici, même sans clé API.", symbol: "sparkles"))
+            out.append(Insight(kind: .info, title: "Bienvenue", text: "Fais ta première séance : Titan analysera tes charges, ta récupération et tes progrès ici, même sans clé API.", symbol: "sparkles"))
         }
         return out
     }
