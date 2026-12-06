@@ -3,6 +3,7 @@ import WatchKit
 
 struct WatchRootView: View {
     @Environment(WatchModel.self) private var model
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         Group {
@@ -16,6 +17,8 @@ struct WatchRootView: View {
             model.activate()
             model.workout.requestAuthorization()
         }
+        // Back on the wrist: ask the iPhone for the latest workout and week.
+        .onChange(of: phase) { if phase == .active { model.activate() } }
     }
 }
 

@@ -35,6 +35,7 @@ struct SettingsView: View {
                     cardioSection
                     MusicSettingsSection()
                     GymArrivalSection()
+                    WatchSettingsSection()
                     RemindersSection()
                     healthSection(p)
                 }

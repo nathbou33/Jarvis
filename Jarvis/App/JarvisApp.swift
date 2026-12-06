@@ -26,7 +26,10 @@ struct JarvisApp: App {
         WindowGroup {
             RootView()
                 .environment(engine)
-                .onOpenURL { MusicService.shared.handle($0) }
+                .onOpenURL { url in
+                    MusicService.shared.handle(url)
+                    AppRouter.shared.handle(url)
+                }
                 .preferredColorScheme(.dark)
                 .tint(JarvisPalette.cyan)
         }
@@ -53,6 +56,22 @@ struct RootView: View {
 }
 
 enum AppTab: Hashable { case home, workout, records, stats, coach }
+
+/// Links from the widgets: titan://workout opens the Séance tab.
+@Observable
+final class AppRouter {
+    static let shared = AppRouter()
+    var requested: AppTab?
+
+    func handle(_ url: URL) {
+        guard url.scheme == "titan" else { return }
+        switch url.host {
+        case "workout": requested = .workout
+        case "home": requested = .home
+        default: break
+        }
+    }
+}
 
 struct MainTabs: View {
     @Environment(WorkoutEngine.self) private var engine
@@ -92,6 +111,12 @@ struct MainTabs: View {
         .onChange(of: records.count) { refreshWidget() }
         .onChange(of: phase) { if phase == .active { refreshWidget() } }
         .onChange(of: engine.active == nil) { if engine.active != nil { tab = .workout } }
+        .onChange(of: AppRouter.shared.requested) {
+            if let t = AppRouter.shared.requested {
+                tab = t
+                AppRouter.shared.requested = nil
+            }
+        }
     }
 
     private func refreshWidget() {

@@ -11,6 +11,13 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 
 ### Nouveautés (dernière version)
 
+- **Séance sur l'écran verrouillé, sans déverrouiller** : quand tu valides une série, l'écran verrouillé (et la Dynamic Island) affiche le compte à rebours du repos avec la série suivante déjà écrite. À la fin du repos, il passe en « C'est parti » : touche **Valider la série** et le repos suivant démarre, et ainsi de suite. Pendant le repos : **+30 s** et **Passer**.
+- **Nouveaux widgets** : grand widget (jours de la semaine, tonnage, série de semaines, exercices de la prochaine séance avec bouton « Lancer », dernier record, dernière séance), widget « Prochaine séance », et pendant la séance les widgets de l'écran d'accueil deviennent une télécommande (repos, série à faire, bouton Valider).
+- **Apple Watch réparée** : la montre redemande tout à l'iPhone à chaque ouverture, et l'iPhone renvoie tout dès que l'app est installée sur la montre. Nouveau : **Réglages › Apple Watch** montre où ça bloque (montre jumelée ? Titan installé sur la montre ?) avec un bouton « Envoyer mes données à la montre » et un guide « Ça ne marche pas sur ma montre ».
+- **Arrivée à la salle détectée** (voir ci-dessous).
+
+### Version d'avant
+
 - **Repas en photo, sans clé API** : l'appareil photo s'ouvre directement, l'iPhone reconnaît le plat (pizza, poulet, pâtes, burger, kebab, sushis, salade… plus de 70 aliments) et calcule protéines et calories. Tu ajustes la quantité en un geste (½, 1, 1½, 2) et tu ajoutes. Si Titan ne reconnaît pas le plat, il propose les plats les plus courants. Avec une clé API, une estimation IA encore plus précise s'affiche en plus.
 - **Démos plus claires** : l'animation zoome sur le corps, montre en pointillés la position de départ et d'arrivée, trace le chemin du geste avec une flèche, allume en orange le muscle qui travaille, et suit le vrai rythme (effort rapide, retour lent) avec la consigne en direct (« Effort · souffle », « Retour lent · inspire »).
 - **Musique pilotée depuis Titan** : volume et sortie audio (AirPods, enceinte) directement dans la séance, pour toutes les apps. Pour Deezer, Spotify… les boutons ⏮ ⏯ ⏭ de Titan passent par l'app Raccourcis d'Apple (à régler une fois, 2 minutes, guide dans l'app). Apple Music se pilote sans réglage.
@@ -82,12 +89,14 @@ Il faut un Mac avec **Xcode 16 ou plus récent** (le projet utilise les dossiers
 
 ### Installer sur l'Apple Watch
 
-1. La montre doit être **jumelée à ton iPhone**, déverrouillée et sur ton poignet (ou sur son chargeur), avec le Wi-Fi/Bluetooth de l'iPhone activés.
-2. Sur la montre : **Réglages › Confidentialité et sécurité › Mode développeur** › active-le, la montre redémarre, confirme. (Si l'option n'apparaît pas : lance d'abord une fois l'étape 3, elle apparaît ensuite.)
-3. Dans Xcode, garde le schéma **Jarvis** et ton iPhone sélectionné, puis ▶︎ : Xcode installe l'app iPhone **et** l'app Watch.
-4. Si l'app n'apparaît pas sur la montre : sur l'iPhone, ouvre l'app **Watch › Mon Apple Watch**, descends jusqu'à **Titan** › **Installer**.
-5. Autre méthode : en haut d'Xcode, choisis le schéma **JarvisWatch** et ta montre comme appareil, puis ▶︎ (la première fois Xcode peut mettre quelques minutes à préparer la montre).
-6. Sur la montre, ouvre Titan et accepte les autorisations (Santé, notifications).
+1. La montre doit être **jumelée à ton iPhone**, déverrouillée et sur ton poignet, Bluetooth et Wi-Fi de l'iPhone activés. Branche l'iPhone au Mac.
+2. Sur la montre : **Réglages › Confidentialité et sécurité › Mode développeur** › active-le, la montre redémarre, confirme. (Si l'option n'apparaît pas : fais une fois l'étape 3, elle apparaît ensuite.) **Sans le mode développeur, l'app ne s'installe pas ou ne s'ouvre pas sur la montre.**
+3. Dans Xcode, cible **JarvisWatch** › **Signing & Capabilities** : la **même Team** que l'app iPhone.
+4. En haut d'Xcode, à gauche du ▶︎ : choisis le schéma **JarvisWatch**, puis à droite ta montre (« Apple Watch de … via iPhone »). Touche ▶︎. La première fois, Xcode prépare la montre : 5 à 10 minutes, laisse faire.
+5. Autre méthode : sur l'iPhone, app **Watch › Ma montre**, descends jusqu'à **Titan** › **Installer**.
+6. Sur la montre, ouvre Titan et accepte Santé et notifications. Puis sur l'iPhone : **Réglages › Apple Watch › Envoyer mes données à la montre**.
+
+Toujours rien ? **Réglages › Apple Watch** dans Titan (iPhone) te dit où ça bloque. Envoie-moi aussi le texte exact de l'erreur Xcode s'il y en a une. Avec un compte Apple gratuit, l'app expire au bout de 7 jours sur l'iPhone et la montre : relance ▶︎ chaque semaine.
 
 Pendant une séance, fais défiler les pages avec la couronne : série en cours → démo de l'exercice → Yanga → musique → plan → statistiques.
 

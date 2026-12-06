@@ -1,28 +1,32 @@
 import ActivityKit
 import WidgetKit
 import SwiftUI
+import AppIntents
 
-/// Lock screen + Dynamic Island during a workout: rest countdown and next set.
+/// Lock screen + Dynamic Island during a workout. After a set: the rest countdown, with the next set already shown;
+/// at the end of the rest it switches to "À toi" and the "Valider la série" button validates it without unlocking,
+/// which starts the next rest, and so on.
 struct WorkoutLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: WorkoutActivityAttributes.self) { context in
             LockScreenView(context: context)
-                .activityBackgroundTint(JarvisPalette.ink.opacity(0.85))
+                .activityBackgroundTint(JarvisPalette.ink.opacity(0.88))
                 .activitySystemActionForegroundColor(JarvisPalette.cyan)
         } dynamicIsland: { context in
             let st = context.state
+            let resting = Self.resting(context)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(st.isResting ? "REPOS" : "SÉRIE")
+                        Text(Self.badge(context))
                             .font(.system(size: 10, weight: .bold)).fontWidth(.expanded)
-                            .foregroundStyle(st.isResting ? JarvisPalette.red : JarvisPalette.cyan)
+                            .foregroundStyle(resting ? JarvisPalette.red : JarvisPalette.green)
                         Text(st.setLabel).font(.caption).foregroundStyle(.secondary)
                     }
                     .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    if st.isResting, let end = st.restEnd {
+                    if resting, let end = st.restEnd {
                         Text(timerInterval: min(Date(), end)...end, countsDown: true)
                             .font(.system(size: 30, weight: .heavy, design: .rounded)).monospacedDigit()
                             .foregroundStyle(JarvisPalette.red)
@@ -40,20 +44,17 @@ struct WorkoutLiveActivity: Widget {
                             Spacer()
                             Text(st.target).font(.headline.monospacedDigit()).foregroundStyle(JarvisPalette.cyan)
                         }
-                        if st.isResting, let start = st.restStart, let end = st.restEnd {
-                            ProgressView(timerInterval: start...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
-                                .tint(JarvisPalette.red)
-                        } else {
-                            ProgressView(value: Double(st.doneSets), total: Double(max(1, st.allSets))).tint(JarvisPalette.green)
+                        if st.isCardio != true {
+                            ActivityButtons(canComplete: st.canComplete ?? false, resting: resting)
                         }
                     }
                     .padding(.horizontal, 4)
                 }
             } compactLeading: {
-                Image(systemName: st.isResting ? "timer" : "dumbbell.fill")
-                    .foregroundStyle(st.isResting ? JarvisPalette.red : JarvisPalette.cyan)
+                Image(systemName: resting ? "timer" : "dumbbell.fill")
+                    .foregroundStyle(resting ? JarvisPalette.red : JarvisPalette.green)
             } compactTrailing: {
-                if st.isResting, let end = st.restEnd {
+                if resting, let end = st.restEnd {
                     Text(timerInterval: min(Date(), end)...end, countsDown: true)
                         .monospacedDigit()
                         .foregroundStyle(JarvisPalette.red)
@@ -62,7 +63,7 @@ struct WorkoutLiveActivity: Widget {
                     Text("\(st.doneSets)/\(st.allSets)").monospacedDigit().foregroundStyle(JarvisPalette.cyan)
                 }
             } minimal: {
-                if st.isResting, let end = st.restEnd {
+                if resting, let end = st.restEnd {
                     Text(timerInterval: min(Date(), end)...end, countsDown: true)
                         .monospacedDigit().font(.caption2)
                         .foregroundStyle(JarvisPalette.red)
@@ -73,6 +74,51 @@ struct WorkoutLiveActivity: Widget {
             .keylineTint(JarvisPalette.cyan)
         }
     }
+
+    /// Resting, unless the rest is over (the system redraws the activity at its stale date = end of the rest).
+    static func resting(_ context: ActivityViewContext<WorkoutActivityAttributes>) -> Bool {
+        context.state.isResting && !context.isStale
+    }
+
+    static func badge(_ context: ActivityViewContext<WorkoutActivityAttributes>) -> String {
+        let st = context.state
+        if st.isCardio == true { return "CARDIO" }
+        if resting(context) { return "REPOS" }
+        if st.canComplete == false { return "BRAVO" }
+        return st.restEnd != nil ? "C'EST PARTI" : "À TOI"
+    }
+}
+
+/// "+30 s" and "Passer" during the rest; "Valider la série" always (also to skip the end of the rest).
+private struct ActivityButtons: View {
+    let canComplete: Bool
+    let resting: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if resting {
+                Button(intent: AddRestIntent()) {
+                    Text("+30 s").font(.system(size: 13, weight: .bold)).frame(minWidth: 44)
+                }
+                .buttonStyle(.bordered).tint(JarvisPalette.red)
+                Button(intent: SkipRestIntent()) {
+                    Text("Passer").font(.system(size: 13, weight: .bold))
+                }
+                .buttonStyle(.bordered).tint(.white)
+            }
+            if canComplete {
+                Button(intent: CompleteSetIntent()) {
+                    Label(resting ? "Valider" : "Valider la série", systemImage: "checkmark")
+                        .font(.system(size: 14, weight: .heavy))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent).tint(JarvisPalette.green).foregroundStyle(JarvisPalette.ink)
+            } else {
+                Text("Séance finie : ouvre Titan pour l'enregistrer").font(.caption).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+            }
+        }
+    }
 }
 
 private struct LockScreenView: View {
@@ -80,42 +126,57 @@ private struct LockScreenView: View {
 
     var body: some View {
         let st = context.state
-        VStack(alignment: .leading, spacing: 10) {
+        let resting = WorkoutLiveActivity.resting(context)
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("TITAN · \(context.attributes.workoutName.uppercased())")
-                    .font(.system(size: 11, weight: .bold)).fontWidth(.expanded).foregroundStyle(JarvisPalette.cyan)
+                    .font(.system(size: 10, weight: .bold)).fontWidth(.expanded).foregroundStyle(JarvisPalette.cyan).lineLimit(1)
                 Spacer()
+                Text("\(st.doneSets)/\(st.allSets)").font(.caption2.weight(.bold)).monospacedDigit().foregroundStyle(JarvisPalette.green)
                 Text(timerInterval: context.attributes.startedAt...Date.distantFuture, countsDown: false)
-                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
                     .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 70)
+                    .frame(maxWidth: 52)
             }
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(st.isResting ? "Repos · ensuite" : st.setLabel).font(.caption).foregroundStyle(.secondary)
-                    Text(st.exercise).font(.headline).foregroundStyle(.white).lineLimit(1)
-                    Text(st.target).font(.system(size: 18, weight: .bold, design: .rounded)).monospacedDigit().foregroundStyle(JarvisPalette.cyan)
+            HStack(alignment: .center, spacing: 12) {
+                if resting, let end = st.restEnd {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(st.isCardio == true ? st.setLabel.uppercased() : "REPOS")
+                            .font(.system(size: 10, weight: .heavy)).fontWidth(.expanded).foregroundStyle(JarvisPalette.red)
+                        Text(timerInterval: min(Date(), end)...end, countsDown: true)
+                            .font(.system(size: 36, weight: .heavy, design: .rounded)).monospacedDigit()
+                            .foregroundStyle(JarvisPalette.red)
+                            .frame(maxWidth: 112, alignment: .leading)
+                    }
                 }
-                Spacer()
-                if st.isResting, let end = st.restEnd {
-                    Text(timerInterval: min(Date(), end)...end, countsDown: true)
-                        .font(.system(size: 40, weight: .heavy, design: .rounded)).monospacedDigit()
-                        .foregroundStyle(JarvisPalette.red)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: 130)
-                } else {
-                    Text("\(st.doneSets)/\(st.allSets)")
-                        .font(.system(size: 34, weight: .heavy, design: .rounded)).monospacedDigit()
-                        .foregroundStyle(JarvisPalette.green)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label(resting: resting))
+                        .font(.system(size: 10, weight: .heavy)).fontWidth(.expanded)
+                        .foregroundStyle(resting ? Color.secondary : JarvisPalette.green)
+                        .lineLimit(1)
+                    Text(st.exercise).font(.subheadline.weight(.bold)).foregroundStyle(.white).lineLimit(1)
+                    Text(st.target).font(.system(size: resting ? 17 : 22, weight: .bold, design: .rounded)).monospacedDigit()
+                        .foregroundStyle(JarvisPalette.cyan).lineLimit(1).minimumScaleFactor(0.7)
                 }
+                Spacer(minLength: 0)
             }
-            if st.isResting, let start = st.restStart, let end = st.restEnd {
+            if resting, let start = st.restStart, let end = st.restEnd {
                 ProgressView(timerInterval: start...end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
                     .tint(JarvisPalette.red)
-            } else {
-                ProgressView(value: Double(st.doneSets), total: Double(max(1, st.allSets))).tint(JarvisPalette.green)
+            } else if let last = st.lastSet, st.isCardio != true {
+                Text(last).font(.caption2).foregroundStyle(.secondary)
+            }
+            if st.isCardio != true {
+                ActivityButtons(canComplete: st.canComplete ?? false, resting: resting)
             }
         }
-        .padding(16)
+        .padding(14)
+    }
+
+    private func label(resting: Bool) -> String {
+        let st = context.state
+        if st.isCardio == true { return "CARDIO" }
+        if resting { return "ENSUITE · \(st.setLabel.uppercased())" }
+        return "\(WorkoutLiveActivity.badge(context)) · \(st.setLabel.uppercased())"
     }
 }

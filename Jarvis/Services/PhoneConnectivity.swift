@@ -19,6 +19,28 @@ final class PhoneConnectivity: NSObject, WCSessionDelegate {
         if s.activationState != .activated { s.activate() }
     }
 
+    /// What Réglages › Apple Watch shows to find why the Watch gets nothing.
+    struct Status {
+        var supported = false
+        var activated = false
+        var paired = false
+        var installed = false
+        var reachable = false
+    }
+
+    var status: Status {
+        guard WCSession.isSupported() else { return Status() }
+        let s = WCSession.default
+        return Status(supported: true, activated: s.activationState == .activated, paired: s.isPaired,
+                      installed: s.isWatchAppInstalled, reachable: s.isReachable)
+    }
+
+    /// Sends everything again, even if nothing changed (the Watch app was just installed or relaunched).
+    func resend(_ state: WatchWorkoutState) {
+        lastState = state
+        push(live: state.dictionary)
+    }
+
     /// The live workout (or `.idle`).
     func send(_ state: WatchWorkoutState) {
         guard state != lastState else { return }
@@ -63,6 +85,15 @@ final class PhoneConnectivity: NSObject, WCSessionDelegate {
     }
 
     func sessionDidBecomeInactive(_ session: WCSession) {}
+
+    /// The Watch app was just installed (or the watch was paired): send it the home screen and the workout right away.
+    func sessionWatchStateDidChange(_ session: WCSession) {
+        if session.activationState == .activated { push(live: lastState?.dictionary) }
+    }
+
+    func sessionReachabilityDidChange(_ session: WCSession) {
+        if session.isReachable, let live = lastState?.dictionary { push(live: live) }
+    }
 
     func sessionDidDeactivate(_ session: WCSession) {
         session.activate()

@@ -42,8 +42,20 @@ struct WeekSummary: Codable, Equatable {
     var nextWorkout: String
     var lastPR: String
     var updated: Date
+    /// Monday → Sunday: trained that day.
+    var days: [Bool]?
+    /// Exercises of the next workout, e.g. "Développé couché · 4 × 8-10".
+    var nextExercises: [String]?
+    var nextSymbol: String?
+    /// e.g. "Mardi · Pecs & dos · 52 min".
+    var lastWorkout: String?
+    /// Kilos lifted this week (weight × reps).
+    var weekVolume: Double?
 
-    static let placeholder = WeekSummary(done: 2, target: 3, streakWeeks: 4, nextWorkout: "Séance C · Épaules & bras", lastPR: "Développé couché 100 kg × 3", updated: .now)
+    static let placeholder = WeekSummary(done: 2, target: 3, streakWeeks: 4, nextWorkout: "Séance C · Épaules & bras", lastPR: "Développé couché 100 kg × 3", updated: .now,
+                                         days: [true, false, true, false, false, false, false],
+                                         nextExercises: ["Développé militaire · 4 × 8-10", "Élévations latérales · 3 × 12-15", "Curl barre · 3 × 10-12", "Extension triceps poulie · 3 × 10-12"],
+                                         nextSymbol: "figure.strengthtraining.traditional", lastWorkout: "Mercredi · Dos & biceps · 58 min", weekVolume: 18450)
 
     private static let key = "weekSummary"
 
@@ -55,6 +67,45 @@ struct WeekSummary: Codable, Equatable {
     func save() {
         if let data = try? JSONEncoder().encode(self) { AppGroup.defaults.set(data, forKey: Self.key) }
     }
+}
+
+/// The workout in progress, for the home screen widget (the lock screen uses the Live Activity).
+struct LiveWorkoutSnapshot: Codable, Equatable {
+    var workoutName: String
+    var startedAt: Date
+    var exercise: String
+    var setLabel: String
+    var target: String
+    var restStart: Date?
+    var restEnd: Date?
+    var doneSets: Int
+    var allSets: Int
+    var canComplete: Bool
+    var lastSet: String?
+    var isCardio: Bool
+
+    private static let key = "liveWorkout"
+
+    /// Nil when no workout is running (or the saved one is older than 6 h: forgotten workout).
+    static func load() -> LiveWorkoutSnapshot? {
+        guard let data = AppGroup.defaults.data(forKey: key), let s = try? JSONDecoder().decode(LiveWorkoutSnapshot.self, from: data),
+              Date().timeIntervalSince(s.startedAt) < 6 * 3600 else { return nil }
+        return s
+    }
+
+    func save() {
+        if let data = try? JSONEncoder().encode(self) { AppGroup.defaults.set(data, forKey: Self.key) }
+    }
+
+    static func clear() {
+        AppGroup.defaults.removeObject(forKey: key)
+    }
+
+    func resting(at date: Date) -> Bool { !isCardio && (restEnd ?? .distantPast) > date }
+
+    static let placeholder = LiveWorkoutSnapshot(workoutName: "Séance A", startedAt: .now.addingTimeInterval(-1500), exercise: "Développé couché",
+                                                 setLabel: "Série 3/4", target: "62,5 kg × 8", restStart: .now, restEnd: .now.addingTimeInterval(90),
+                                                 doneSets: 7, allSets: 18, canComplete: true, lastSet: "Faite : 62,5 kg × 9", isCardio: false)
 }
 
 /// One line of the workout plan shown on the Watch.

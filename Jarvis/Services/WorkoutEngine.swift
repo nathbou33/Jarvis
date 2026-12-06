@@ -179,6 +179,19 @@ final class WorkoutEngine {
         PhoneConnectivity.shared.onCommand = { [weak self] c in self?.handle(c) }
         PhoneConnectivity.shared.onHeartRate = { [weak self] bpm in self?.heartRate = bpm }
         PhoneConnectivity.shared.activate()
+        LiveActivityActions.handler = { [weak self] action in self?.performLiveAction(action) }
+    }
+
+    /// A button of the lock screen / Dynamic Island / home screen widget.
+    func performLiveAction(_ action: WatchAction) {
+        switch action {
+        case .completeSet:
+            // The set shown on the lock screen (in a group, the person whose turn it is).
+            if let n = active?.next { toggle(ex: n.ex, lane: n.lane, set: n.set) }
+        case .skipRest: skipRest()
+        case .addRest: addRest(30)
+        default: handle(WatchCommand(action))
+        }
     }
 
     // MARK: Start / finish
@@ -745,8 +758,7 @@ final class WorkoutEngine {
         case .startCardio:
             startCardioFromWatch(minutes: c.minutes)
         case .requestState:
-            sync()
-            if let container { Self.sendWatchHome(context: container.mainContext) }
+            resendToWatch()
         }
     }
 
@@ -844,6 +856,12 @@ final class WorkoutEngine {
         let current = w.myNext.map { w.exercises[$0.ex].name } ?? "Terminé"
         return CrewStatus(name: w.crew.first?.name ?? "Moi", doneSets: mine.filter(\.done).count, allSets: mine.count,
                           volume: w.myVolume, exercise: current, lastSet: lastSet, prs: prs, finished: finished, updated: .now)
+    }
+
+    /// Everything to the Watch again, even unchanged (the Watch asks for it when it opens, or from Réglages › Apple Watch).
+    func resendToWatch() {
+        PhoneConnectivity.shared.resend(active.map(watchState) ?? .idle)
+        if let container { Self.sendWatchHome(context: container.mainContext) }
     }
 
     private func sync() {
@@ -953,7 +971,7 @@ final class WorkoutEngine {
             let end = Date().addingTimeInterval(p.left)
             return .init(restStart: end.addingTimeInterval(-Double(p.phase.seconds)), restEnd: end,
                          exercise: CardioLibrary.name(c.machine), setLabel: p.phase.label, target: p.phase.target,
-                         doneSets: w.doneSets, allSets: w.allSets)
+                         doneSets: w.doneSets, allSets: w.allSets, canComplete: false, lastSet: nil, isCardio: true)
         }
         let n = w.next
         let e = n.map { w.exercises[$0.ex] }
@@ -967,35 +985,87 @@ final class WorkoutEngine {
             let number = (work.firstIndex { $0.id == lane.sets[x.set].id } ?? 0) + 1
             return "Série \(number)/\(work.count)"
         } ?? "Bravo"
+        let last = w.exercises.last { $0.sets.contains(where: \.done) }?.sets.last(where: \.done)
+        let lastText = last.map { "Faite : \(Fmt.kg($0.weight ?? 0)) × \($0.reps ?? 0)" }
         return .init(restStart: w.isResting ? w.restStart : nil, restEnd: w.isResting ? w.restEnd : nil,
-                     exercise: e?.name ?? w.name, setLabel: label, target: target, doneSets: w.doneSets, allSets: w.allSets)
+                     exercise: e?.name ?? w.name, setLabel: label, target: target, doneSets: w.doneSets, allSets: w.allSets,
+                     canComplete: n != nil, lastSet: lastText, isCardio: false)
     }
 
     private func startActivity() {
+        saveSnapshot(activityState())
         guard ActivityAuthorizationInfo().areActivitiesEnabled, let w = active, let state = activityState() else { return }
         endActivity()
         do {
             activity = try Activity<WorkoutActivityAttributes>.request(attributes: WorkoutActivityAttributes(workoutName: w.name, startedAt: w.start),
-                                                                       content: .init(state: state, staleDate: nil), pushType: nil)
+                                                                       content: .init(state: state, staleDate: Self.staleDate(state)), pushType: nil)
         } catch {
             activity = nil
         }
     }
 
     private func updateActivity() {
-        guard let a = activity, let state = activityState() else { return }
-        Task { await a.update(.init(state: state, staleDate: nil)) }
+        let state = activityState()
+        saveSnapshot(state)
+        guard let a = activity, let state else { return }
+        Task { await a.update(.init(state: state, staleDate: Self.staleDate(state))) }
+    }
+
+    /// The home screen widget shows the workout too (next set, rest, "Valider" button).
+    private func saveSnapshot(_ state: WorkoutActivityAttributes.ContentState?) {
+        if let state, let w = active {
+            LiveWorkoutSnapshot(workoutName: w.name, startedAt: w.start, exercise: state.exercise, setLabel: state.setLabel,
+                                target: state.target, restStart: state.restStart, restEnd: state.restEnd,
+                                doneSets: state.doneSets, allSets: state.allSets, canComplete: state.canComplete ?? false,
+                                lastSet: state.lastSet, isCardio: state.isCardio ?? false).save()
+        } else {
+            LiveWorkoutSnapshot.clear()
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: "JarvisWeek")
+    }
+
+    /// At the end of the rest the lock screen redraws itself: "C'est parti" with the next set and the button to validate it.
+    private static func staleDate(_ s: WorkoutActivityAttributes.ContentState) -> Date? {
+        s.isCardio == true ? nil : s.restEnd
     }
 
     private func endActivity() {
         let all = Activity<WorkoutActivityAttributes>.activities
         activity = nil
+        if active == nil { saveSnapshot(nil) }
         Task {
             for a in all { await a.end(nil, dismissalPolicy: .immediate) }
         }
     }
 
     // MARK: Widget
+
+    /// Monday → Sunday of this week: a workout (any kind) that day.
+    private static func weekDays(_ sessions: [WorkoutSession]) -> [Bool] {
+        let cal = Calendar(identifier: .iso8601)
+        let start = cal.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+        return (0..<7).map { i in
+            guard let day = cal.date(byAdding: .day, value: i, to: start) else { return false }
+            return sessions.contains { cal.isDate($0.date, inSameDayAs: day) }
+        }
+    }
+
+    private static func lastWorkoutLine(_ sessions: [WorkoutSession]) -> String? {
+        guard let s = sessions.max(by: { $0.date < $1.date }) else { return nil }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "fr_FR")
+        f.dateFormat = Calendar.current.isDate(s.date, equalTo: .now, toGranularity: .weekOfYear) ? "EEEE" : "d MMM"
+        let minutes = max(1, Int(s.end.timeIntervalSince(s.date) / 60))
+        return "\(f.string(from: s.date).capitalized) · \(s.name) · \(minutes) min"
+    }
+
+    private static func weekVolume(_ sessions: [WorkoutSession]) -> Double {
+        let cal = Calendar(identifier: .iso8601)
+        guard let week = cal.dateInterval(of: .weekOfYear, for: .now) else { return 0 }
+        return sessions.filter { week.contains($0.date) }.reduce(0) { total, s in
+            total + s.entries.reduce(0) { $0 + $1.volume }
+        }
+    }
 
     static func refreshWidget(sessions: [WorkoutSession], templates: [WorkoutTemplate], records: [PersonalRecord], target: Int) {
         let done = Brain.mainSessions(inWeekOf: .now, sessions: sessions).count
@@ -1004,7 +1074,9 @@ final class WorkoutEngine {
         WeekSummary(done: done, target: target, streakWeeks: Brain.streak(sessions: sessions, target: target),
                     nextWorkout: next.map { "\($0.name) · \($0.subtitle)" } ?? "Crée ton programme",
                     lastPR: pr.map { "\($0.exerciseName) \(Fmt.kg($0.weight)) × \($0.reps)" } ?? "Aucun record",
-                    updated: .now).save()
+                    updated: .now, days: weekDays(sessions),
+                    nextExercises: next?.exercises.map { "\($0.name) · \($0.sets) × \($0.repMin == $0.repMax ? "\($0.repMin)" : "\($0.repMin)-\($0.repMax)")" },
+                    nextSymbol: next?.symbol, lastWorkout: lastWorkoutLine(sessions), weekVolume: weekVolume(sessions)).save()
         WidgetCenter.shared.reloadAllTimelines()
         sendWatchHome(sessions: sessions, templates: templates, records: records, target: target)
     }
