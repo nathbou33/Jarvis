@@ -18,6 +18,8 @@ struct JarvisApp: App {
         // The Watch can start and finish workouts on its own: the engine needs the database.
         e.container = c
         _engine = State(initialValue: e)
+        // Ready before iOS delivers a gym arrival (Titan can be woken in the background for it).
+        GymArrival.shared.start()
     }
 
     var body: some Scene {

@@ -35,7 +35,8 @@ struct PrepareWorkoutView: View {
     /// "deadline": the user says when they have to leave; "duration": a number of minutes.
     @AppStorage(Prefs.planModeKey) private var planMode = "deadline"
     @AppStorage(Prefs.changeMinutesKey) private var changeMinutes = 0
-    @State private var arrival = Date()
+    /// Set by the gym arrival detection when it saw you come in, else now.
+    @State private var arrival = GymArrival.recentArrival ?? Date()
     @State private var leaveAt = PrepareWorkoutView.defaultLeaveAt()
     @AppStorage(Prefs.warmupsKey) private var warmups = true
     @State private var mode: CrewMode = .solo

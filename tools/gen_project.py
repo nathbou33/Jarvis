@@ -169,6 +169,8 @@ app = {
     "INFOPLIST_KEY_NSLocalNetworkUsageDescription": "Titan connecte ton iPhone à celui de tes amis à proximité pour faire la même séance ensemble.",
     "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.healthcare-fitness",
     "INFOPLIST_KEY_NSAppleMusicUsageDescription": "Titan lance et contrôle ta playlist de séance dans Apple Music.",
+    "INFOPLIST_KEY_NSLocationWhenInUseUsageDescription": "Titan enregistre la position de ta salle pour savoir quand tu y arrives.",
+    "INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription": "Choisis « Toujours » : Titan détecte ton arrivée à la salle même fermé et te prépare ta séance (rien n'est envoyé, tout reste sur ton iPhone).",
     "INFOPLIST_KEY_NSCameraUsageDescription": "Titan utilise l'appareil photo pour lire tes records (PR) sur une photo.",
     "INFOPLIST_KEY_NSPhotoLibraryUsageDescription": "Titan lit la photo que tu choisis pour y trouver tes records, ou pour tes photos de progression.",
     "INFOPLIST_KEY_NSHealthShareUsageDescription": health_read,

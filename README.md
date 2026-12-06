@@ -17,6 +17,7 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 - **Apple Watch** : démo animée de l'exercice en cours au poignet, minuteur Yanga avec vibration, page Musique qui contrôle Deezer / Spotify / Apple Music de l'iPhone (volume avec la couronne).
 - **Coach IA gratuit** : sans clé, le chat utilise l'IA d'Apple intégrée à l'iPhone (iPhone 15 Pro ou plus récent, iOS 26, Apple Intelligence activé : gratuit, même hors ligne). Sur les autres iPhone, ta question s'ouvre dans Claude (app ou claude.ai) avec tes données déjà écrites : un compte Claude gratuit suffit. La clé API reste une option payante.
 - **Clé API expliquée** dans Réglages (et elle est facultative).
+- **Détection d'arrivée à la salle** : une fois dans ta salle, Réglages › Arrivée à la salle › « Je suis à ma salle ». Ensuite, à chaque arrivée, l'iPhone te prévient (« Bienvenue à la salle 💪 ») et Titan remplit tout seul ton heure d'arrivée dans « Préparer la séance ». Fonctionne Titan fermé si la position est sur « Toujours » ; batterie quasi pas utilisée, rien n'est envoyé sur internet.
 
 ### Version précédente
 
