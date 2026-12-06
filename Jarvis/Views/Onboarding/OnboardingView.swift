@@ -59,7 +59,7 @@ struct OnboardingView: View {
                 .scaledToFit()
                 .frame(width: 220, height: 220)
                 .clipShape(RoundedRectangle(cornerRadius: 48, style: .continuous))
-                .glow(JarvisPalette.cyan, radius: 24)
+                .shadow(color: .orange.opacity(0.35), radius: 24)
             VStack(spacing: 10) {
                 Text("TITAN").hud(44, .heavy).foregroundStyle(.white).glow()
                 Text("Ton coach de musculation.\nIl connaît ta salle, calcule tes charges et te fait progresser.")

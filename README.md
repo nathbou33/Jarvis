@@ -1,6 +1,6 @@
 # Titan — coach de musculation pour iPhone & Apple Watch
 
-<img src="Jarvis/Assets.xcassets/TitanLogo.imageset/TitanLogo.png" width="160" alt="Logo Titan : haltère néon dans un hexagone">
+<img src="Jarvis/Assets.xcassets/TitanLogo.imageset/TitanLogo.png" width="160" alt="Logo Titan">
 
 > L'app s'appelle **Titan** sur l'iPhone et la Watch. Le projet Xcode et les dossiers gardent le nom technique `Jarvis` (rien à changer de ton côté).
 
@@ -18,7 +18,7 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 - **Poids par bras ou total, à chaque série** : « kg par haltère », « kg par bras », « kg total, barre comprise », « kg de la pile »… affiché sous chaque poids, sur la Watch et dans la voix. Modifiable par machine (⋯ › Nom & réglages de la machine).
 - **Minuteur Yanga** : touche « Yanga » quand tu te sers ; 20 min plus tard (réglable) une notification te dit « Vous pouvez aller en rechercher ! ».
 - **Musique** : Apple Music se pilote dans la séance (lecture, pause, suivant, playlist de séance lancée automatiquement si tu veux) ; Spotify, Deezer, YouTube Music et SoundCloud s'ouvrent en un geste depuis la séance (Apple ne permet pas aux autres apps de les contrôler directement : utilise ensuite l'écran verrouillé ou le Centre de contrôle).
-- **Nouveau nom et nouveau logo** : Titan, haltère néon cyan et or dans un hexagone.
+- **Nouveau nom et nouveau logo** : Titan, le T en acier avec la barre et les reflets orange.
 
 ### Tout le reste
 
