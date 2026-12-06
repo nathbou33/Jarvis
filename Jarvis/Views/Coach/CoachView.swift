@@ -21,6 +21,9 @@ struct CoachView: View {
     @FocusState private var focused: Bool
 
     @State private var hasKey = Keychain.apiKey != nil
+    @Environment(\.openURL) private var openURL
+    /// Apple Intelligence on this iPhone: free chat without a key.
+    private let appleAI = AppleCoach.isAvailable
 
     private let suggestions = [
         "Analyse ma dernière séance",
@@ -38,11 +41,9 @@ struct CoachView: View {
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 14) {
                             header
-                            if !hasKey {
+                            if messages.isEmpty {
                                 offlineSection
-                                keyPrompt
-                            } else if messages.isEmpty {
-                                offlineSection
+                                if !hasKey { keyPrompt }
                                 suggestionList
                             }
                             ForEach(messages) { m in
@@ -109,10 +110,20 @@ struct CoachView: View {
 
     private var keyPrompt: some View {
         Card(tint: JarvisPalette.gold) {
-            HUDLabel("Discuter avec Titan (optionnel)", color: JarvisPalette.gold)
-            Text("Tout le reste de l'app marche sans clé. Pour poser tes propres questions, le chat utilise Claude d'Anthropic : crée un compte sur console.anthropic.com, ajoute quelques euros de crédit, crée une clé API (« Create Key ») et colle-la dans les réglages. Compte environ 1 à 3 centimes par question. Elle reste chiffrée dans le trousseau de ton iPhone.")
-                .font(.subheadline).foregroundStyle(.white.opacity(0.9))
-            Button("Ouvrir les réglages") { showSettings = true }.buttonStyle(.neon(JarvisPalette.gold))
+            HUDLabel("Discuter avec Titan · gratuit", color: JarvisPalette.gold)
+            if appleAI {
+                Label("Le chat utilise l'IA d'Apple intégrée à ton iPhone : gratuit, sans clé, même sans internet.", systemImage: "apple.logo")
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.9))
+            } else {
+                Text("Pose ta question en bas : Titan ouvre Claude (app ou site claude.ai) avec ta question et tes données déjà écrites. Un compte Claude gratuit suffit, rien à payer.")
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.9))
+                if let why = AppleCoach.unavailableReason {
+                    Text("Pour discuter directement dans Titan, gratuitement : \(why)").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Text("Option payante : une clé API Claude (Réglages) donne les réponses les plus précises, directement ici.")
+                .font(.caption).foregroundStyle(.secondary)
+            Button("Réglages") { showSettings = true }.buttonStyle(.neon(JarvisPalette.gold, filled: false))
         }
     }
 
@@ -136,14 +147,13 @@ struct CoachView: View {
 
     private var inputBar: some View {
         HStack(spacing: 10) {
-            TextField(hasKey ? "Demande à Titan…" : "Ajoute ta clé API dans Réglages", text: $input, axis: .vertical)
+            TextField(hasKey || appleAI ? "Demande à Titan…" : "Ta question (ouvre Claude, gratuit)…", text: $input, axis: .vertical)
                 .lineLimit(1...5)
                 .focused($focused)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
                 .background(RoundedRectangle(cornerRadius: 22).fill(Color.white.opacity(0.07)))
                 .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(JarvisPalette.cyan.opacity(focused ? 0.6 : 0.15)))
-                .disabled(!hasKey)
             Button {
                 if task != nil { stop() } else { send(input) }
             } label: {
@@ -154,7 +164,7 @@ struct CoachView: View {
                     .background(Circle().fill(JarvisPalette.cyan))
                     .glow()
             }
-            .disabled(!hasKey || (task == nil && input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+            .disabled(task == nil && input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityLabel(task != nil ? "Arrêter" : "Envoyer")
         }
         .padding(.horizontal, 14)
@@ -169,19 +179,30 @@ struct CoachView: View {
         guard !text.isEmpty, task == nil else { return }
         input = ""
         error = nil
+        let system = CoachContext.systemPrompt(profile: profiles.first, gym: activeGym, templates: templates,
+                                               sessions: sessions, records: records, body: bodyEntries,
+                                               nutrition: nutrition)
+        // No key and no Apple Intelligence: the free Claude app / site, with the question and the data written in.
+        if !hasKey && !appleAI {
+            if let url = AppleCoach.claudeWebURL(system: system, question: text) { openURL(url) }
+            return
+        }
         context.insert(CoachMessage(role: "user", text: text))
         try? context.save()
         // Last 20 messages; the API needs the conversation to start with the user.
         var turns = messages.suffix(20).map { ClaudeClient.Turn(role: $0.role, text: $0.text) }
         if turns.last?.text != text || turns.last?.role != "user" { turns.append(.init(role: "user", text: text)) }
         while let first = turns.first, first.role != "user" { turns.removeFirst() }
-        let system = CoachContext.systemPrompt(profile: profiles.first, gym: activeGym, templates: templates,
-                                               sessions: sessions, records: records, body: bodyEntries,
-                                               nutrition: nutrition)
         thinking = true
         streaming = ""
+        let useApple = !hasKey
         task = Task {
             do {
+                if useApple {
+                    streaming = try await AppleCoach.reply(system: system, turns: turns)
+                    finishReply()
+                    return
+                }
                 let client = try ClaudeClient()
                 for try await chunk in client.stream(system: system, turns: turns) {
                     thinking = false

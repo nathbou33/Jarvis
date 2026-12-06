@@ -15,6 +15,7 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 - **Démos plus claires** : l'animation zoome sur le corps, montre en pointillés la position de départ et d'arrivée, trace le chemin du geste avec une flèche, allume en orange le muscle qui travaille, et suit le vrai rythme (effort rapide, retour lent) avec la consigne en direct (« Effort · souffle », « Retour lent · inspire »).
 - **Musique pilotée depuis Titan** : volume et sortie audio (AirPods, enceinte) directement dans la séance, pour toutes les apps. Pour Deezer, Spotify… les boutons ⏮ ⏯ ⏭ de Titan passent par l'app Raccourcis d'Apple (à régler une fois, 2 minutes, guide dans l'app). Apple Music se pilote sans réglage.
 - **Apple Watch** : démo animée de l'exercice en cours au poignet, minuteur Yanga avec vibration, page Musique qui contrôle Deezer / Spotify / Apple Music de l'iPhone (volume avec la couronne).
+- **Coach IA gratuit** : sans clé, le chat utilise l'IA d'Apple intégrée à l'iPhone (iPhone 15 Pro ou plus récent, iOS 26, Apple Intelligence activé : gratuit, même hors ligne). Sur les autres iPhone, ta question s'ouvre dans Claude (app ou claude.ai) avec tes données déjà écrites : un compte Claude gratuit suffit. La clé API reste une option payante.
 - **Clé API expliquée** dans Réglages (et elle est facultative).
 
 ### Version précédente
