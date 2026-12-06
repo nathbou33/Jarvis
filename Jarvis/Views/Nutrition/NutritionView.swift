@@ -96,7 +96,7 @@ struct NutritionView: View {
                 }
             }
             HStack(spacing: 12) {
-                Button { showAI = true } label: { Label("Repas par photo / texte", systemImage: "sparkles").frame(maxWidth: .infinity) }
+                Button { showAI = true } label: { Label("Repas en photo", systemImage: "camera.fill").frame(maxWidth: .infinity) }
                     .buttonStyle(.neon(JarvisPalette.green))
                 Button { showCustom = true } label: { Label("Manuel", systemImage: "plus").frame(maxWidth: .infinity) }
                     .buttonStyle(.neon(JarvisPalette.cyan, filled: false))
@@ -212,85 +212,242 @@ struct MealEntrySheet: View {
     }
 }
 
-/// Describe or photograph a meal: Claude estimates protein and calories.
+/// Photo of the meal → foods recognised on the iPhone (no key needed), portions in one tap, then added.
+/// With an API key, Claude's estimate of the whole plate is shown on top.
 struct MealAISheet: View {
     let onAdd: (Meal) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var text = ""
     @State private var image: UIImage?
     @State private var pickerItem: PhotosPickerItem?
     @State private var showCamera = false
-    @State private var busy = false
-    @State private var result: ClaudeClient.MealEstimate?
-    @State private var error: String?
+    @State private var analysing = false
+    @State private var looksLikeFood = true
+    /// Chosen foods and their number of portions.
+    @State private var items: [(food: FoodDB.Food, portions: Double)] = []
+    @State private var search = ""
+    @State private var showSearch = false
+    @State private var ai: ClaudeClient.MealEstimate?
+    @State private var aiBusy = false
+    @State private var aiError: String?
+    @State private var openedCamera = false
     private let hasKey = Keychain.apiKey != nil
+    private let cameraAvailable = UIImagePickerController.isSourceTypeAvailable(.camera)
+
+    private var protein: Double { items.reduce(0) { $0 + $1.food.protein * $1.portions } }
+    private var kcal: Double { items.reduce(0) { $0 + $1.food.kcal * $1.portions } }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if !hasKey {
-                        Label("Ajoute ta clé API Claude dans Réglages pour cette fonction.", systemImage: "key.fill").foregroundStyle(JarvisPalette.gold)
+                    photoArea
+                    if let ai { aiCard(ai) }
+                    if aiBusy {
+                        Label("Analyse précise par l'IA…", systemImage: "sparkles").font(.caption).foregroundStyle(.secondary)
                     }
-                    TextField("Ex. : 200 g de riz, 150 g de poulet, sauce curry", text: $text, axis: .vertical)
-                        .lineLimit(2...5)
-                        .padding(14)
-                        .glass(cornerRadius: 14)
-                    if let image {
-                        Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220).clipShape(RoundedRectangle(cornerRadius: 16))
-                    }
-                    HStack(spacing: 12) {
-                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            Button { showCamera = true } label: { Label("Photo", systemImage: "camera.fill").frame(maxWidth: .infinity) }
-                                .buttonStyle(.neon(JarvisPalette.cyan, filled: false))
-                        }
-                        PhotosPicker(selection: $pickerItem, matching: .images) { Label("Galerie", systemImage: "photo").frame(maxWidth: .infinity) }
-                            .buttonStyle(.neon(JarvisPalette.cyan, filled: false))
-                    }
-                    Button { Task { await estimate() } } label: {
-                        HStack { if busy { ProgressView().tint(.black) }; Text(busy ? "Titan calcule…" : "Estimer") }.frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.neon(JarvisPalette.green))
-                    .disabled(!hasKey || busy || (text.isEmpty && image == nil))
-                    if let error { Text(error).font(.footnote).foregroundStyle(JarvisPalette.red) }
-                    if let r = result {
-                        Card(tint: JarvisPalette.green) {
-                            Text(r.name).font(.headline).foregroundStyle(.white)
-                            HStack(spacing: 12) {
-                                StatTile(value: "\(Int(r.protein_g)) g", label: "Protéines")
-                                StatTile(value: "\(Int(r.kcal))", label: "kcal", color: JarvisPalette.gold)
-                            }
-                            Button("Ajouter à aujourd'hui") {
-                                onAdd(Meal(time: .now, name: r.name, protein: r.protein_g, kcal: r.kcal))
-                                dismiss()
-                            }
-                            .buttonStyle(.neon(JarvisPalette.green))
-                        }
-                    }
+                    if let aiError { Text(aiError).font(.caption).foregroundStyle(JarvisPalette.red) }
+                    if image != nil && !analysing { foundSection }
+                    addFoodSection
+                    if !items.isEmpty { totalCard }
                 }
                 .padding(20)
             }
             .background(JarvisBackground())
-            .navigationTitle("Repas par IA")
+            .navigationTitle("Ajouter un repas")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .onAppear {
+                // Straight to the camera: one photo is enough.
+                if cameraAvailable && !openedCamera && image == nil { openedCamera = true; showCamera = true }
+            }
             .onChange(of: pickerItem) {
                 Task {
-                    if let d = try? await pickerItem?.loadTransferable(type: Data.self), let img = UIImage(data: d) { image = img }
+                    if let d = try? await pickerItem?.loadTransferable(type: Data.self), let img = UIImage(data: d) { await analyse(img) }
                 }
             }
-            .fullScreenCover(isPresented: $showCamera) { CameraPicker { image = $0 }.ignoresSafeArea() }
+            .fullScreenCover(isPresented: $showCamera) {
+                CameraPicker { img in Task { await analyse(img) } }.ignoresSafeArea()
+            }
         }
     }
 
-    private func estimate() async {
-        busy = true
-        error = nil
-        defer { busy = false }
-        do {
-            result = try await ClaudeClient().estimateMeal(text: text, jpeg: image.flatMap { PRPhotoReader.jpegForAI($0) })
-        } catch {
-            self.error = error.localizedDescription
+    // MARK: Sections
+
+    private var photoArea: some View {
+        VStack(spacing: 12) {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .frame(maxWidth: .infinity).frame(height: 200)
+                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .overlay {
+                        if analysing {
+                            RoundedRectangle(cornerRadius: 18).fill(.black.opacity(0.5))
+                            VStack(spacing: 8) { ProgressView().tint(.white); Text("Titan regarde ton assiette…").font(.subheadline.weight(.semibold)) }
+                                .foregroundStyle(.white)
+                        }
+                    }
+            } else {
+                VStack(spacing: 8) {
+                    Image(systemName: "camera.viewfinder").font(.system(size: 44)).foregroundStyle(JarvisPalette.cyan).glow()
+                    Text("Prends ton assiette en photo").font(.headline).foregroundStyle(.white)
+                    Text("Titan reconnaît le plat et calcule protéines et calories. Tu ajustes la portion d'un geste.")
+                        .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity).padding(.vertical, 18)
+            }
+            HStack(spacing: 12) {
+                if cameraAvailable {
+                    Button { showCamera = true } label: { Label(image == nil ? "Photo" : "Reprendre", systemImage: "camera.fill").frame(maxWidth: .infinity) }
+                        .buttonStyle(.neon(JarvisPalette.cyan))
+                }
+                PhotosPicker(selection: $pickerItem, matching: .images) { Label("Galerie", systemImage: "photo").frame(maxWidth: .infinity) }
+                    .buttonStyle(.neon(JarvisPalette.cyan, filled: false))
+            }
+        }
+    }
+
+    @ViewBuilder private var foundSection: some View {
+        if items.isEmpty {
+            Card(tint: JarvisPalette.gold) {
+                Text(looksLikeFood ? "Je vois un plat mais je ne sais pas lequel. C'est un de ceux-là ?" : "Je ne reconnais pas de nourriture sur cette photo. Choisis ton plat :")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
+                    ForEach(FoodDB.suggestions.compactMap(FoodDB.food), id: \.id) { f in
+                        Button { add(f) } label: {
+                            Text(f.name).font(.caption.weight(.semibold)).foregroundStyle(.white).multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).padding(.horizontal, 10)
+                                .glass(cornerRadius: 12)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        } else {
+            HUDLabel("Dans ton assiette")
+            ForEach(Array(items.enumerated()), id: \.element.food.id) { i, item in
+                foodRow(i, item)
+            }
+            Text("Touche ½, 1, 1½ ou 2 pour la quantité. Retire ce qui n'y est pas avec ✕.").font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+
+    private func foodRow(_ i: Int, _ item: (food: FoodDB.Food, portions: Double)) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Image(systemName: item.food.symbol).foregroundStyle(JarvisPalette.cyan).frame(width: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(item.food.name).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                    Text("1 portion = \(item.food.portion)").font(.caption2).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text("\(Int(item.food.protein * item.portions)) g").mono(14, .bold).foregroundStyle(JarvisPalette.cyan)
+                Text("\(Int(item.food.kcal * item.portions))").mono(14).foregroundStyle(JarvisPalette.gold).frame(width: 44, alignment: .trailing)
+                Button { items.remove(at: i) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    .buttonStyle(.borderless).accessibilityLabel("Retirer \(item.food.name)")
+            }
+            HStack(spacing: 6) {
+                ForEach([0.5, 1, 1.5, 2], id: \.self) { p in
+                    Button {
+                        items[i].portions = p
+                        Haptic.tap()
+                    } label: {
+                        Text(p == 0.5 ? "½" : p == 1.5 ? "1½" : "\(Int(p))")
+                            .font(.subheadline.weight(.bold))
+                            .frame(maxWidth: .infinity).padding(.vertical, 6)
+                            .foregroundStyle(item.portions == p ? Color.black : JarvisPalette.cyan)
+                            .background(Capsule().fill(item.portions == p ? JarvisPalette.cyan : JarvisPalette.cyan.opacity(0.1)))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(12)
+        .glass(cornerRadius: 14)
+    }
+
+    private var addFoodSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { withAnimation { showSearch.toggle() } } label: {
+                Label(items.isEmpty && image == nil ? "Ou choisis dans la liste" : "Ajouter un aliment", systemImage: showSearch ? "chevron.up" : "plus.circle")
+                    .font(.subheadline.weight(.semibold))
+            }
+            if showSearch {
+                TextField("Rechercher (poulet, pâtes, kebab…)", text: $search)
+                    .padding(12).glass(cornerRadius: 12)
+                ForEach(FoodDB.search(search).prefix(12)) { f in
+                    Button { add(f); search = "" } label: {
+                        HStack {
+                            Image(systemName: f.symbol).foregroundStyle(JarvisPalette.cyan).frame(width: 24)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(f.name).foregroundStyle(.white)
+                                Text(f.portion).font(.caption2).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text("\(Int(f.protein)) g · \(Int(f.kcal)) kcal").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    private var totalCard: some View {
+        Card(tint: JarvisPalette.green) {
+            HStack(spacing: 12) {
+                StatTile(value: "\(Int(protein)) g", label: "Protéines")
+                StatTile(value: "\(Int(kcal))", label: "kcal", color: JarvisPalette.gold)
+            }
+            Button("Ajouter à aujourd'hui") {
+                let name = items.map { $0.portions == 1 ? $0.food.name : "\($0.food.name) ×\(Fmt.kg($0.portions, unit: false))" }.joined(separator: ", ")
+                onAdd(Meal(time: .now, name: name, protein: protein.rounded(), kcal: kcal.rounded()))
+                dismiss()
+            }
+            .buttonStyle(.neon(JarvisPalette.green))
+        }
+    }
+
+    private func aiCard(_ r: ClaudeClient.MealEstimate) -> some View {
+        Card(tint: JarvisPalette.gold) {
+            HUDLabel("Estimation précise (IA)", color: JarvisPalette.gold)
+            Text(r.name).font(.headline).foregroundStyle(.white)
+            HStack(spacing: 12) {
+                StatTile(value: "\(Int(r.protein_g)) g", label: "Protéines")
+                StatTile(value: "\(Int(r.kcal))", label: "kcal", color: JarvisPalette.gold)
+            }
+            Button("Ajouter cette estimation") {
+                onAdd(Meal(time: .now, name: r.name, protein: r.protein_g.rounded(), kcal: r.kcal.rounded()))
+                dismiss()
+            }
+            .buttonStyle(.neon(JarvisPalette.gold))
+        }
+    }
+
+    // MARK: Actions
+
+    private func add(_ f: FoodDB.Food) {
+        if let i = items.firstIndex(where: { $0.food.id == f.id }) { items[i].portions += 1 } else { items.append((f, 1)) }
+        Haptic.tap()
+    }
+
+    private func analyse(_ img: UIImage) async {
+        image = img
+        analysing = true
+        ai = nil
+        aiError = nil
+        let r = await FoodRecognizer.recognize(img)
+        items = r.foods.map { ($0, 1) }
+        looksLikeFood = r.looksLikeFood
+        analysing = false
+        if hasKey {
+            aiBusy = true
+            defer { aiBusy = false }
+            do {
+                ai = try await ClaudeClient().estimateMeal(text: "", jpeg: PRPhotoReader.jpegForAI(img))
+            } catch {
+                aiError = "Analyse IA impossible (\(error.localizedDescription)). L'estimation de Titan ci-dessous reste valable."
+            }
         }
     }
 }

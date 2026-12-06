@@ -120,6 +120,59 @@ final class MusicService {
     func next() { player.skipToNextItem(); refresh() }
     func previous() { player.skipToPreviousItem(); refresh() }
 
+    // MARK: Deezer, Spotify… through Shortcuts
+
+    /// iOS lets no app pause or skip another app's music. The Shortcuts app can ("Lecture/Pause",
+    /// "Passer au suivant" act on whatever is playing, Deezer included): Titan runs 3 shortcuts the user creates once,
+    /// and Shortcuts sends them straight back to Titan.
+    enum Remote: String, CaseIterable {
+        case playPause = "Titan Lecture"
+        case next = "Titan Suivant"
+        case previous = "Titan Précédent"
+
+        /// The action to put in the shortcut (as written in the French Shortcuts app).
+        var action: String {
+            switch self {
+            case .playPause: "Lecture/Pause"
+            case .next: "Passer au morceau suivant"
+            case .previous: "Revenir au morceau précédent"
+            }
+        }
+    }
+
+    static let shortcutsKey = "jarvis.musicShortcuts"
+    /// The user said the 3 shortcuts exist.
+    var shortcutsReady = UserDefaults.standard.bool(forKey: MusicService.shortcutsKey) {
+        didSet { UserDefaults.standard.set(shortcutsReady, forKey: Self.shortcutsKey) }
+    }
+    /// Set when Shortcuts says a shortcut is missing.
+    var remoteError: String?
+    /// Assumed state for the play/pause icon (another app's state can't be read).
+    private(set) var remotePlaying = true
+
+    func remote(_ r: Remote) {
+        var c = URLComponents(string: "shortcuts://x-callback-url/run-shortcut")
+        c?.queryItems = [
+            URLQueryItem(name: "name", value: r.rawValue),
+            URLQueryItem(name: "x-success", value: "titan://music"),
+            URLQueryItem(name: "x-cancel", value: "titan://music"),
+            URLQueryItem(name: "x-error", value: "titan://music-error?name=" + (r.rawValue.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")),
+        ]
+        guard let url = c?.url else { return }
+        remoteError = nil
+        if r == .playPause { remotePlaying.toggle() }
+        UIApplication.shared.open(url)
+    }
+
+    /// Back from Shortcuts (titan://music or titan://music-error).
+    func handle(_ url: URL) {
+        guard url.scheme == "titan" else { return }
+        if url.host == "music-error" {
+            let name = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "name" }?.value ?? "Titan"
+            remoteError = "Raccourci « \(name) » introuvable : crée-le dans l'app Raccourcis (Réglages › Musique › Contrôler Deezer, Spotify…)."
+        }
+    }
+
     /// Reads what the Music app is playing.
     func refresh() {
         guard authorized else { return }

@@ -24,6 +24,7 @@ struct JarvisApp: App {
         WindowGroup {
             RootView()
                 .environment(engine)
+                .onOpenURL { MusicService.shared.handle($0) }
                 .preferredColorScheme(.dark)
                 .tint(JarvisPalette.cyan)
         }

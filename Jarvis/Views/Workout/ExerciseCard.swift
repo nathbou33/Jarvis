@@ -38,8 +38,8 @@ struct ExerciseCard: View {
             HStack(alignment: .top) {
                 if let pattern = ExerciseDemos.pattern(for: exercise.exerciseID) {
                     Button { showDemo = true } label: {
-                        ExerciseDemoView(pattern: pattern, period: 3)
-                            .frame(width: 72)
+                        ExerciseDemoView(pattern: pattern, muscle: def?.muscle.rawValue)
+                            .frame(width: 88)
                             .background(JarvisPalette.ink, in: RoundedRectangle(cornerRadius: 10))
                             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(JarvisPalette.cyan.opacity(0.3)))
                     }

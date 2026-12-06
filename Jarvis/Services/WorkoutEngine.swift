@@ -899,7 +899,8 @@ final class WorkoutEngine {
             advice: e?.adviceText ?? "", cue: e?.cue ?? "", lastText: e?.lastText ?? "",
             machineNote: e.flatMap { MachineStore.shared.notes[$0.exerciseID] } ?? "",
             volume: w.myVolume, upcoming: plan, cardio: cardio,
-            loadLabel: def?.loadMode.short ?? "", technique: s?.technique ?? "", deadline: w.deadline)
+            loadLabel: def?.loadMode.short ?? "", technique: s?.technique ?? "", deadline: w.deadline,
+            exerciseID: e?.exerciseID ?? "", muscle: def?.muscle.rawValue ?? "")
     }
 
     // MARK: Persistence

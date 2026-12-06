@@ -176,6 +176,20 @@ struct SettingsView: View {
 
     private var aiSection: some View {
         Section {
+            DisclosureGroup("C'est quoi, une clé API ?") {
+                Text("""
+                Une clé API, c'est un mot de passe qui permet à Titan d'utiliser l'intelligence artificielle Claude (de la société Anthropic) sur internet.
+
+                Tu n'en as PAS besoin : sans clé, tout marche (séances, charges, démos, photo des repas, lecture des records en photo, analyses du coach). La clé ajoute seulement :
+                • le chat avec le coach (poser des questions libres) ;
+                • une estimation plus précise des repas en photo ;
+                • la lecture des photos de records les plus difficiles.
+
+                Ce n'est pas gratuit et ce n'est pas inclus dans un abonnement Claude : il faut un compte sur console.anthropic.com, y mettre quelques euros (5 € suffisent pour des mois), puis « API Keys › Create Key » et coller ici la clé qui commence par sk-ant-. Chaque question coûte environ 1 centime.
+                """)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
             if keySaved {
                 Label("Clé enregistrée dans le trousseau", systemImage: "checkmark.seal.fill").foregroundStyle(JarvisPalette.green)
                 Button("Supprimer la clé", role: .destructive) {
@@ -196,9 +210,9 @@ struct SettingsView: View {
                 .disabled(apiKey.trimmingCharacters(in: .whitespaces).count < 20)
             }
         } header: {
-            Text("Titan IA (Claude)")
+            Text("Titan IA (Claude) · facultatif")
         } footer: {
-            Text("Active le coach et la lecture IA des photos. Crée une clé sur console.anthropic.com (facturée à l'usage, quelques centimes par question). La clé reste chiffrée sur cet iPhone et n'est envoyée qu'à Anthropic.")
+            Text("Facultatif. La clé reste chiffrée sur cet iPhone et n'est envoyée qu'à Anthropic.")
         }
     }
 

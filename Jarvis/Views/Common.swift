@@ -62,7 +62,7 @@ struct ExercisePicker: View {
                                 } label: {
                                     HStack(spacing: 12) {
                                         if let pattern = ExerciseDemos.pattern(for: e.id) {
-                                            ExerciseDemoView(pattern: pattern, phase: 1)
+                                            ExerciseDemoView(pattern: pattern, phase: 1, muscle: e.muscle.rawValue)
                                                 .frame(width: 52)
                                                 .background(JarvisPalette.ink, in: RoundedRectangle(cornerRadius: 8))
                                         }

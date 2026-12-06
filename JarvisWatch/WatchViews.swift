@@ -64,6 +64,14 @@ struct WatchHomeView: View {
                                 }
                             }
                         }
+                        HStack(spacing: 6) {
+                            NavigationLink { WatchYangaPage() } label: {
+                                Label("Yanga", systemImage: "drop.fill").font(.caption.weight(.semibold)).foregroundStyle(JarvisPalette.cyan)
+                            }
+                            NavigationLink { WatchMusicPage() } label: {
+                                Label("Musique", systemImage: "music.note").font(.caption.weight(.semibold)).foregroundStyle(JarvisPalette.gold)
+                            }
+                        }
                         if !h.lastPR.isEmpty {
                             Label(h.lastPR, systemImage: "trophy.fill").font(.caption2).foregroundStyle(JarvisPalette.gold).padding(.top, 4)
                         }
@@ -160,11 +168,14 @@ struct WatchStartView: View {
 
 // MARK: - Workout
 
-/// Swipe up/down: the set (or rest, or cardio), the plan, the metrics.
+/// Swipe up/down (or turn the crown): the set (or rest, or cardio), the demo, Yanga, music, the plan, the metrics.
 struct WatchWorkoutPager: View {
     var body: some View {
         TabView {
             WatchMainPage()
+            WatchDemoPage()
+            WatchYangaPage()
+            WatchMusicPage()
             WatchPlanPage()
             WatchMetricsView()
         }

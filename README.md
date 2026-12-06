@@ -9,7 +9,15 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 
 ## Ce que fait l'app
 
-### Nouveautés
+### Nouveautés (dernière version)
+
+- **Repas en photo, sans clé API** : l'appareil photo s'ouvre directement, l'iPhone reconnaît le plat (pizza, poulet, pâtes, burger, kebab, sushis, salade… plus de 70 aliments) et calcule protéines et calories. Tu ajustes la quantité en un geste (½, 1, 1½, 2) et tu ajoutes. Si Titan ne reconnaît pas le plat, il propose les plats les plus courants. Avec une clé API, une estimation IA encore plus précise s'affiche en plus.
+- **Démos plus claires** : l'animation zoome sur le corps, montre en pointillés la position de départ et d'arrivée, trace le chemin du geste avec une flèche, allume en orange le muscle qui travaille, et suit le vrai rythme (effort rapide, retour lent) avec la consigne en direct (« Effort · souffle », « Retour lent · inspire »).
+- **Musique pilotée depuis Titan** : volume et sortie audio (AirPods, enceinte) directement dans la séance, pour toutes les apps. Pour Deezer, Spotify… les boutons ⏮ ⏯ ⏭ de Titan passent par l'app Raccourcis d'Apple (à régler une fois, 2 minutes, guide dans l'app). Apple Music se pilote sans réglage.
+- **Apple Watch** : démo animée de l'exercice en cours au poignet, minuteur Yanga avec vibration, page Musique qui contrôle Deezer / Spotify / Apple Music de l'iPhone (volume avec la couronne).
+- **Clé API expliquée** dans Réglages (et elle est facultative).
+
+### Version précédente
 
 - **Heure limite au lieu d'une durée** : tu indiques l'heure d'arrivée à la salle et l'heure à laquelle tu dois partir (raccourcis +45 min, +1 h, +1 h 30…, et du temps pour te changer). Titan remplit exactement le temps disponible, affiche « fini avant 19:25 » et, pendant la séance, l'heure limite et le temps restant (aussi sur la Watch, en rouge sous 10 min).
 - **Démos animées de chaque exercice** : les 115 exercices ont une animation (position de départ → arrivée) visible directement sur la carte de l'exercice, plus une fiche « Démo & technique » : installation, exécution pas à pas, respiration, erreurs à éviter, poids à noter, **ta propre photo de la machine** et un lien vers des vidéos.
@@ -68,7 +76,18 @@ Il faut un Mac avec **Xcode 16 ou plus récent** (le projet utilise les dossiers
 3. Si Xcode dit que l'identifiant est déjà pris : onglet **Build Settings** du projet, cherche `JARVIS_BUNDLE_PREFIX` et remplace `com.nathbou33` par quelque chose d'unique (ex. `com.tonprenom.muscu`). Les 3 cibles suivent automatiquement.
 4. Branche ton iPhone, choisis-le en haut d'Xcode, schéma **Jarvis**, puis ▶︎ (Cmd + R).
 5. Sur l'iPhone : Réglages › Général › VPN et gestion de l'appareil › fais confiance à ton profil développeur (première fois seulement). Active aussi le **mode développeur** si iOS le demande.
-6. L'app Watch s'installe avec l'app iPhone (app Watch sur l'iPhone › Titan › Installer si besoin).
+6. L'app Watch s'installe avec l'app iPhone : voir ci-dessous.
+
+### Installer sur l'Apple Watch
+
+1. La montre doit être **jumelée à ton iPhone**, déverrouillée et sur ton poignet (ou sur son chargeur), avec le Wi-Fi/Bluetooth de l'iPhone activés.
+2. Sur la montre : **Réglages › Confidentialité et sécurité › Mode développeur** › active-le, la montre redémarre, confirme. (Si l'option n'apparaît pas : lance d'abord une fois l'étape 3, elle apparaît ensuite.)
+3. Dans Xcode, garde le schéma **Jarvis** et ton iPhone sélectionné, puis ▶︎ : Xcode installe l'app iPhone **et** l'app Watch.
+4. Si l'app n'apparaît pas sur la montre : sur l'iPhone, ouvre l'app **Watch › Mon Apple Watch**, descends jusqu'à **Titan** › **Installer**.
+5. Autre méthode : en haut d'Xcode, choisis le schéma **JarvisWatch** et ta montre comme appareil, puis ▶︎ (la première fois Xcode peut mettre quelques minutes à préparer la montre).
+6. Sur la montre, ouvre Titan et accepte les autorisations (Santé, notifications).
+
+Pendant une séance, fais défiler les pages avec la couronne : série en cours → démo de l'exercice → Yanga → musique → plan → statistiques.
 
 ### Compte Apple gratuit ou payant ?
 
@@ -76,6 +95,8 @@ Il faut un Mac avec **Xcode 16 ou plus récent** (le projet utilise les dossiers
 - **Apple Developer Program (99 €/an)** : tout fonctionne, installation valable 1 an.
 
 ## Activer l'IA (coach + lecture IA des photos)
+
+**C'est quoi une clé API ?** Un mot de passe qui permet à Titan d'utiliser l'intelligence artificielle Claude sur internet. **Tu n'en as pas besoin** : sans clé, tout marche (séances, charges, démos, repas en photo, records en photo, analyses). La clé ajoute seulement le chat libre avec le coach et des estimations IA plus précises.
 
 Le chat IA est **optionnel** : il n'est pas inclus dans un abonnement Claude (claude.ai), c'est un service séparé facturé à l'usage.
 

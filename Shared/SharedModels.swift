@@ -144,6 +144,9 @@ struct WatchWorkoutState: Codable, Equatable {
     var technique = ""
     /// Time the user has to leave the gym.
     var deadline: Date?
+    /// Current exercise, for its animated demo on the watch.
+    var exerciseID = ""
+    var muscle = ""
 
     static let idle = WatchWorkoutState(active: false, workoutName: "", exerciseName: "", setNumber: 0, totalSets: 0, weight: 0, reps: 0,
                                         restEnd: nil, doneSets: 0, allSets: 0)
