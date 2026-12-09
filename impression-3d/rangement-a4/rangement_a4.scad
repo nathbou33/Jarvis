@@ -6,7 +6,7 @@
 // =====================================================================
 
 /* [Pièce à générer] */
-partie = "apercu"; // [apercu, caisson, tiroir, etiquette]
+partie = "apercu"; // [apercu, caisson, tiroir, tiroir_avant, tiroir_arriere, apercu_assemblage, etiquette]
 
 /* [Configuration] */
 nb_tiroirs      = 4;      // nombre de tiroirs dans le caisson
@@ -44,6 +44,15 @@ etiq_barre = 3;
 /* [Poignée] */
 encoche_l = 60;
 encoche_p = 14;
+
+/* [Tiroir en 2 parties (queues d'aronde)] */
+jeu_assemblage = 0.2;     // jeu par face ; 0.15 = plus serré, 0.25 = plus libre
+nervure_ep     = 3;       // épaisseur du fond au niveau de la jonction
+nervure_l      = 18;      // largeur (plate) de la nervure de jonction
+pilier         = 4;       // surépaisseur intérieure des parois à la jonction
+nb_queues      = 5;       // queues d'aronde dans le fond
+queue_f        = [8, 12, 7];      // fond   : [largeur racine, largeur bout, longueur]
+queue_p        = [2.2, 3.4, 5];   // parois : [largeur racine, largeur bout, longueur]
 
 $fn = 64;
 
@@ -146,6 +155,46 @@ module tiroir() {
 }
 
 // =====================================================================
+//  TIROIR EN 2 PARTIES
+//  Coupe au milieu de la profondeur. La moitié avant porte des queues
+//  d'aronde verticales (fond + parois) ; la moitié arrière a les
+//  logements. Assemblage : poser l'avant à plat, descendre l'arrière
+//  par le dessus. Les deux moitiés s'impriment à plat, sans support.
+// =====================================================================
+y_coupe  = ep_facade + tiroir_P/2;
+x_pilier = largeur_utile/2 - pilier/2 + ep_paroi_t/2;   // centre du pilier (paroi comprise)
+
+module renfort_jonction() {
+    m = nervure_ep - ep_fond_t;                          // chanfrein à 45°
+    hull() {
+        translate([-largeur_utile/2, y_coupe - nervure_l/2 - m, 0])
+            cube([largeur_utile, nervure_l + 2*m, ep_fond_t]);
+        translate([-largeur_utile/2, y_coupe - nervure_l/2, 0])
+            cube([largeur_utile, nervure_l, nervure_ep]);
+    }
+    for (s = [-1, 1]) mirror([s < 0 ? 1 : 0, 0, 0])
+        translate([largeur_utile/2 - pilier, y_coupe - nervure_l/2, 0])
+            cube([pilier + 0.01, nervure_l, hauteur_tiroir]);
+}
+
+module tiroir_renforce() { union() { tiroir(); renfort_jonction(); } }
+
+module queue(q) polygon([[-q[0]/2, -0.01], [q[0]/2, -0.01], [q[1]/2, q[2]], [-q[1]/2, q[2]]]);
+
+module zone_avant(jeu = 0) {
+    translate([0, 0, -5]) linear_extrude(hauteur_tiroir + 20)
+        offset(delta = jeu) union() {
+            translate([-200, y_coupe - 400]) square([400, 400]);
+            for (k = [0 : nb_queues - 1])
+                translate([-(nb_queues - 1)*22 + k*44, y_coupe]) queue(queue_f);
+            for (s = [-1, 1]) translate([s*x_pilier, y_coupe]) queue(queue_p);
+        }
+}
+
+module tiroir_avant()   intersection() { tiroir_renforce(); zone_avant(0); }
+module tiroir_arriere() difference()   { tiroir_renforce(); zone_avant(jeu_assemblage); }
+
+// =====================================================================
 //  ÉTIQUETTE  (à imprimer à plat ; changer de couleur à 0,8 mm pour le texte)
 // =====================================================================
 module etiquette(txt = texte_etiquette) {
@@ -167,6 +216,13 @@ if (partie == "caisson") {
     translate([0, -ext_H/2, ext_P]) rotate([-90, 0, 0]) caisson();
 } else if (partie == "tiroir") {
     translate([0, -(ep_facade + tiroir_P)/2, 0]) tiroir();
+} else if (partie == "tiroir_avant") {
+    translate([0, -y_coupe/2, 0]) tiroir_avant();
+} else if (partie == "tiroir_arriere") {
+    translate([0, -(y_coupe + ep_facade + tiroir_P)/2, 0]) tiroir_arriere();
+} else if (partie == "apercu_assemblage") {
+    color("SteelBlue") tiroir_avant();
+    color("LightSteelBlue") translate([0, 50, 35]) tiroir_arriere();
 } else if (partie == "etiquette") {
     etiquette();
 } else {
