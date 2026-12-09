@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import MultipeerConnectivity
 
 enum CrewMode: String, CaseIterable, Identifiable {
     case solo, samePhone, twoPhones
@@ -314,24 +313,34 @@ struct PrepareWorkoutView: View {
                     .buttonStyle(.plain)
                 }
             case .twoPhones:
-                Text("Ton ami ouvre Titan › Séance › « Rejoindre un ami ». Vos iPhone se connectent sans internet : même séance, chacun ses charges, progression en direct.")
+                Text("1. Ton ami ouvre Titan › Séance › « Rejoindre un ami » et garde l'écran ouvert.\n2. Son iPhone apparaît ici : touche « Inviter ».\n3. Il touche « Rejoindre ». Même séance, chacun ses charges, progression en direct, sans internet.")
                     .font(.caption).foregroundStyle(.secondary)
+                if let problem = link.problem {
+                    Label(problem, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(JarvisPalette.gold)
+                }
                 if link.nearby.isEmpty {
                     HStack(spacing: 10) {
                         ProgressView().tint(JarvisPalette.green)
                         Text("Recherche d'iPhone à proximité…").font(.subheadline).foregroundStyle(JarvisPalette.green)
                     }
+                    Text("Wi-Fi et Bluetooth allumés sur les deux iPhone (pas besoin d'être connecté à un réseau). Ton iPhone s'appelle « \(CrewLink.displayName(for: profiles.first?.name ?? "")) » pour ton ami.")
+                        .font(.caption2).foregroundStyle(.secondary)
                 }
                 ForEach(link.nearby, id: \.self) { peer in
                     Button { invite(peer) } label: {
                         HStack {
                             Image(systemName: "iphone").foregroundStyle(JarvisPalette.green)
-                            Text(peer.displayName).foregroundStyle(.white)
+                            Text(peer).foregroundStyle(.white)
                             Spacer()
-                            if inviting == peer.displayName {
+                            switch link.states[peer] {
+                            case .inviting?, .connecting?:
                                 ProgressView().tint(JarvisPalette.green)
-                                Text("En attente…").font(.caption).foregroundStyle(.secondary)
-                            } else {
+                                Text("Attends sa réponse…").font(.caption).foregroundStyle(.secondary)
+                            case .connected?:
+                                Label("Connecté", systemImage: "checkmark.circle.fill").font(.caption.weight(.bold)).foregroundStyle(JarvisPalette.green)
+                            case .declined?, .lost?:
+                                Text("Pas de réponse · Réessayer").font(.caption.weight(.bold)).foregroundStyle(JarvisPalette.gold)
+                            case nil:
                                 Text("Inviter").font(.subheadline.weight(.bold)).foregroundStyle(JarvisPalette.green)
                             }
                         }
@@ -406,9 +415,9 @@ struct PrepareWorkoutView: View {
 
     // MARK: Actions
 
-    private func invite(_ peer: MCPeerID) {
+    private func invite(_ peer: String) {
         let p = plan
-        inviting = peer.displayName
+        inviting = peer
         link.invite(peer, plan: CrewPlan(hostName: profiles.first?.name ?? "Ton ami", workoutName: template.name,
                                          isOptional: template.isOptional, exercises: p.exercises, targetMinutes: effectiveMinutes))
     }

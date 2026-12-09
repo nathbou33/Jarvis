@@ -166,8 +166,14 @@ struct CrewJoinView: View {
                     Image(systemName: "iphone.radiowaves.left.and.right").font(.system(size: 40)).foregroundStyle(JarvisPalette.green).glow(JarvisPalette.green)
                 }
                 Text("Visible par tes amis").hud(22).foregroundStyle(.white)
-                Text("Garde cet écran ouvert. Sur l'iPhone de ton ami : Séance › choisis la séance › « Amis · 2 iPhone » › touche ton nom.")
+                Text("Garde cet écran ouvert. Sur l'iPhone de ton ami : Séance › choisis la séance › « Amis · 2 iPhone » › il touche « \(link.myName) ».")
                     .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                if let problem = link.problem {
+                    Label(problem, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(JarvisPalette.gold)
+                } else if !link.nearby.isEmpty {
+                    Text("Titan trouvé à côté : \(link.nearby.joined(separator: ", ")). Attends son invitation…")
+                        .font(.caption).foregroundStyle(JarvisPalette.green).multilineTextAlignment(.center)
+                }
                 if let inv = link.invitation {
                     Card(tint: JarvisPalette.green) {
                         HUDLabel("Invitation", color: JarvisPalette.green)
@@ -218,8 +224,13 @@ struct CrewLivePanel: View {
                 HStack {
                     HUDLabel("En direct", color: JarvisPalette.green)
                     Spacer()
-                    Circle().fill(link.isConnected ? JarvisPalette.green : JarvisPalette.red).frame(width: 8, height: 8)
-                    Text(link.isConnected ? "Connecté" : "Déconnecté").font(.caption2).foregroundStyle(.secondary)
+                    let on = w.remotePartners.allSatisfy { link.connected.contains($0) }
+                    Circle().fill(on ? JarvisPalette.green : JarvisPalette.gold).frame(width: 8, height: 8)
+                    Text(on ? "Connecté" : "Reconnexion…").font(.caption2).foregroundStyle(.secondary)
+                }
+                if !w.remotePartners.allSatisfy({ link.connected.contains($0) }) {
+                    Text("Normal si un iPhone était verrouillé : la connexion revient toute seule quand Titan est ouvert sur les deux.")
+                        .font(.caption2).foregroundStyle(.secondary)
                 }
                 row(name: w.crew.first?.name ?? "Moi", done: w.exercises.flatMap(\.sets).filter { $0.done && !$0.isWarmup }.count,
                     all: w.exercises.flatMap(\.sets).filter { !$0.isWarmup }.count, volume: w.myVolume, detail: "Toi", color: JarvisPalette.cyan)

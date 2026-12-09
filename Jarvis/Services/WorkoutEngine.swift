@@ -174,6 +174,8 @@ final class WorkoutEngine {
            let saved = try? JSONDecoder().decode(ActiveWorkout.self, from: data) {
             active = saved
             activity = Activity<WorkoutActivityAttributes>.activities.first
+            // Titan was closed in the middle of a workout with a friend's iPhone: reconnect.
+            if !saved.remotePartners.isEmpty { CrewLink.shared.keepConnected(with: saved.remotePartners, myName: nil) }
         }
         Self.current = self
         PhoneConnectivity.shared.onCommand = { [weak self] c in self?.handle(c) }
@@ -215,6 +217,7 @@ final class WorkoutEngine {
         }
         commit(ActiveWorkout(templateID: templateID, name: name, isOptional: isOptional, start: .now, exercises: exercises,
                              crew: crew, targetMinutes: targetMinutes, remotePartners: remotePartners, cardio: cardio, deadline: deadline))
+        if !remotePartners.isEmpty { CrewLink.shared.keepConnected(with: remotePartners, myName: profile?.name ?? "") }
         summary = nil
         tip = nil
         message = nil
@@ -367,8 +370,9 @@ final class WorkoutEngine {
             }
             scores.append(.init(name: m.name, volume: log.volume, sets: log.setCount, prs: friendPRs, isMe: false, colorIndex: m.colorIndex))
         }
-        for s in CrewLink.shared.statuses.values where w.remotePartners.contains(s.name) {
-            scores.append(.init(name: s.name, volume: s.volume, sets: s.doneSets, prs: s.prs, isMe: false, colorIndex: 5))
+        for name in w.remotePartners {
+            guard let s = CrewLink.shared.statuses[name] else { continue }
+            scores.append(.init(name: name, volume: s.volume, sets: s.doneSets, prs: s.prs, isMe: false, colorIndex: 5))
         }
 
         let session = WorkoutSession(date: w.start, end: .now, templateID: w.templateID, name: w.name, isOptional: w.isOptional, entries: entries)
