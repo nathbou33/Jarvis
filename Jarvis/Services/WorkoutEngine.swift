@@ -96,6 +96,9 @@ struct ActiveWorkout: Codable {
     var cardio: [CardioBlock] = []
     /// Time the user has to leave the gym.
     var deadline: Date?
+    /// The exercise being done now, even out of the programme's order (a machine was taken…):
+    /// the last one where a set was validated or changed. Lock screen, widget and Watch stay on it until it's finished.
+    var focus: Int?
 
     var isCardioOnly: Bool { exercises.isEmpty && !cardio.isEmpty }
     var runningCardio: CardioBlock? { cardio.first { $0.isRunning } }
@@ -105,9 +108,16 @@ struct ActiveWorkout: Codable {
     var isResting: Bool { (restEnd ?? .distantPast) > Date() }
     var isGroup: Bool { crew.count > 1 }
 
-    /// Next set to do: first unfinished exercise, the person who has done the fewest sets on it.
+    /// Exercises in the order they come next: the one in progress first, then the programme's order.
+    var nextOrder: [Int] {
+        guard let f = focus, exercises.indices.contains(f), !exercises[f].allDone else { return Array(exercises.indices) }
+        return [f] + exercises.indices.filter { $0 != f }
+    }
+
+    /// Next set to do: the exercise in progress (else the first unfinished one), the person who has done the fewest sets on it.
     var next: (ex: Int, lane: Int, set: Int)? {
-        for (i, e) in exercises.enumerated() {
+        for i in nextOrder {
+            let e = exercises[i]
             let open = e.lanes.indices.filter { e.lanes[$0].sets.contains { !$0.done } }
             guard let l = open.min(by: { e.lanes[$0].sets.filter(\.done).count < e.lanes[$1].sets.filter(\.done).count }),
                   let j = e.lanes[l].sets.firstIndex(where: { !$0.done }) else { continue }
@@ -118,8 +128,8 @@ struct ActiveWorkout: Codable {
 
     /// The user's next set (Apple Watch).
     var myNext: (ex: Int, set: Int)? {
-        for (i, e) in exercises.enumerated() {
-            if let j = e.sets.firstIndex(where: { !$0.done }) { return (i, j) }
+        for i in nextOrder {
+            if let j = exercises[i].sets.firstIndex(where: { !$0.done }) { return (i, j) }
         }
         return nil
     }
@@ -192,6 +202,7 @@ final class WorkoutEngine {
             if let n = active?.next { toggle(ex: n.ex, lane: n.lane, set: n.set) }
         case .skipRest: skipRest()
         case .addRest: addRest(30)
+        case .switchExercise: switchExercise()
         default: handle(WatchCommand(action))
         }
     }
@@ -430,14 +441,35 @@ final class WorkoutEngine {
             let s = w.exercises[ex].lanes[lane].sets[k]
             if !s.done && s.isWarmup == warm && s.weight == old { w.exercises[ex].lanes[lane].sets[k].weight = value }
         }
+        if !w.exercises[ex].allDone { w.focus = ex }
         commit(w)
         updateActivity()
+        sync()
     }
 
     func setReps(_ value: Int?, ex: Int, lane: Int = 0, set: Int) {
         guard var w = active, valid(w, ex, lane, set) else { return }
         w.exercises[ex].lanes[lane].sets[set].reps = value
+        if !w.exercises[ex].allDone { w.focus = ex }
         commit(w)
+        updateActivity()
+        sync()
+    }
+
+    /// "Autre exercice" (lock screen, widget, Watch): the machine is taken, go to the next unfinished exercise.
+    func switchExercise() {
+        guard var w = active else { return }
+        let open = w.exercises.indices.filter { !w.exercises[$0].allDone }
+        guard open.count > 1 else { return }
+        let current = w.next?.ex ?? open[0]
+        w.focus = open.first { $0 > current } ?? open[0]
+        commit(w)
+        if let end = w.restEnd, w.isResting {
+            scheduleRestNotification(at: end, next: w)
+            if let n = w.next { VoiceCoach.shared.scheduleRest(end: end, next: "C'est reparti : \(describe(n, in: w)).") }
+        }
+        updateActivity()
+        sync()
     }
 
     func toggle(ex: Int, lane: Int = 0, set: Int) {
@@ -449,6 +481,8 @@ final class WorkoutEngine {
             return
         }
         var s = w.exercises[ex].lanes[lane].sets[set]
+        // This exercise becomes the one in progress (until it's finished), even if it's not next in the programme.
+        w.focus = ex
         if (s.reps ?? 0) <= 0 { s.reps = s.targetReps }
         if s.weight == nil { s.weight = 0 }
         s.done = true
@@ -748,6 +782,7 @@ final class WorkoutEngine {
             }
         case .skipRest: skipRest()
         case .addRest: addRest(30)
+        case .switchExercise: switchExercise()
         case .addSet:
             if let n = active?.myNext { addSet(ex: n.ex) }
         case .cardioToggle:
@@ -993,7 +1028,8 @@ final class WorkoutEngine {
         let lastText = last.map { "Faite : \(Fmt.kg($0.weight ?? 0)) × \($0.reps ?? 0)" }
         return .init(restStart: w.isResting ? w.restStart : nil, restEnd: w.isResting ? w.restEnd : nil,
                      exercise: e?.name ?? w.name, setLabel: label, target: target, doneSets: w.doneSets, allSets: w.allSets,
-                     canComplete: n != nil, lastSet: lastText, isCardio: false)
+                     canComplete: n != nil, lastSet: lastText, isCardio: false,
+                     canSwitch: w.exercises.filter { !$0.allDone }.count > 1)
     }
 
     private func startActivity() {
@@ -1021,7 +1057,7 @@ final class WorkoutEngine {
             LiveWorkoutSnapshot(workoutName: w.name, startedAt: w.start, exercise: state.exercise, setLabel: state.setLabel,
                                 target: state.target, restStart: state.restStart, restEnd: state.restEnd,
                                 doneSets: state.doneSets, allSets: state.allSets, canComplete: state.canComplete ?? false,
-                                lastSet: state.lastSet, isCardio: state.isCardio ?? false).save()
+                                lastSet: state.lastSet, isCardio: state.isCardio ?? false, canSwitch: state.canSwitch ?? false).save()
         } else {
             LiveWorkoutSnapshot.clear()
         }

@@ -45,7 +45,7 @@ struct WorkoutLiveActivity: Widget {
                             Text(st.target).font(.headline.monospacedDigit()).foregroundStyle(JarvisPalette.cyan)
                         }
                         if st.isCardio != true {
-                            ActivityButtons(canComplete: st.canComplete ?? false, resting: resting)
+                            ActivityButtons(canComplete: st.canComplete ?? false, resting: resting, canSwitch: st.canSwitch ?? false)
                         }
                     }
                     .padding(.horizontal, 4)
@@ -93,9 +93,17 @@ struct WorkoutLiveActivity: Widget {
 private struct ActivityButtons: View {
     let canComplete: Bool
     let resting: Bool
+    var canSwitch = false
 
     var body: some View {
         HStack(spacing: 8) {
+            if canSwitch {
+                // Machine taken: next unfinished exercise, without unlocking.
+                Button(intent: SwitchExerciseIntent()) {
+                    Image(systemName: "arrow.left.arrow.right").font(.system(size: 13, weight: .bold))
+                }
+                .buttonStyle(.bordered).tint(JarvisPalette.cyan)
+            }
             if resting {
                 Button(intent: AddRestIntent()) {
                     Text("+30 s").font(.system(size: 13, weight: .bold)).frame(minWidth: 44)
@@ -167,7 +175,7 @@ private struct LockScreenView: View {
                 Text(last).font(.caption2).foregroundStyle(.secondary)
             }
             if st.isCardio != true {
-                ActivityButtons(canComplete: st.canComplete ?? false, resting: resting)
+                ActivityButtons(canComplete: st.canComplete ?? false, resting: resting, canSwitch: st.canSwitch ?? false)
             }
         }
         .padding(14)

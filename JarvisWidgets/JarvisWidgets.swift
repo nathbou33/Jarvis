@@ -309,7 +309,7 @@ struct LiveWidgetView: View {
                 Spacer(minLength: 0)
             }
             Spacer(minLength: 0)
-            LiveButtons(canComplete: live.canComplete, resting: resting)
+            LiveButtons(canComplete: live.canComplete, resting: resting, canSwitch: live.canSwitch ?? false)
         }
     }
 }
@@ -318,9 +318,16 @@ struct LiveWidgetView: View {
 struct LiveButtons: View {
     let canComplete: Bool
     let resting: Bool
+    var canSwitch = false
 
     var body: some View {
         HStack(spacing: 8) {
+            if canSwitch {
+                Button(intent: SwitchExerciseIntent()) {
+                    Label("Autre exo", systemImage: "arrow.left.arrow.right").labelStyle(.iconOnly).font(.caption.weight(.bold))
+                }
+                .buttonStyle(.bordered).tint(JarvisPalette.cyan)
+            }
             if resting {
                 Button(intent: AddRestIntent()) { Text("+30 s").font(.caption.weight(.bold)) }
                     .buttonStyle(.bordered).tint(JarvisPalette.red)

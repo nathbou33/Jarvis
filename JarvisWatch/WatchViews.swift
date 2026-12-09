@@ -393,6 +393,10 @@ struct WatchPlanPage: View {
                 if s.exIndex >= 0 {
                     Button { model.send(.addSet) } label: { Label("Ajouter une série", systemImage: "plus") }
                         .font(.footnote)
+                    if s.upcoming.filter({ !$0.done && !$0.cardio }).count > 1 {
+                        Button { model.send(.switchExercise) } label: { Label("Autre exercice", systemImage: "arrow.left.arrow.right") }
+                            .font(.footnote)
+                    }
                 }
                 ForEach(Array(s.upcoming.enumerated()), id: \.offset) { _, u in
                     HStack(alignment: .top, spacing: 6) {

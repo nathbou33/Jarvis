@@ -83,6 +83,8 @@ struct LiveWorkoutSnapshot: Codable, Equatable {
     var canComplete: Bool
     var lastSet: String?
     var isCardio: Bool
+    /// Several exercises left: "Autre exercice" is offered.
+    var canSwitch: Bool?
 
     private static let key = "liveWorkout"
 
@@ -105,7 +107,7 @@ struct LiveWorkoutSnapshot: Codable, Equatable {
 
     static let placeholder = LiveWorkoutSnapshot(workoutName: "Séance A", startedAt: .now.addingTimeInterval(-1500), exercise: "Développé couché",
                                                  setLabel: "Série 3/4", target: "62,5 kg × 8", restStart: .now, restEnd: .now.addingTimeInterval(90),
-                                                 doneSets: 7, allSets: 18, canComplete: true, lastSet: "Faite : 62,5 kg × 9", isCardio: false)
+                                                 doneSets: 7, allSets: 18, canComplete: true, lastSet: "Faite : 62,5 kg × 9", isCardio: false, canSwitch: true)
 }
 
 /// One line of the workout plan shown on the Watch.
@@ -254,7 +256,7 @@ struct WatchHome: Codable, Equatable {
 
 /// Actions the Watch sends to the iPhone.
 enum WatchAction: String {
-    case completeSet, skipRest, addRest, finishWorkout, addSet, startWorkout, startCardio, cardioToggle, cardioFinish, requestState
+    case completeSet, skipRest, addRest, finishWorkout, addSet, startWorkout, startCardio, cardioToggle, cardioFinish, requestState, switchExercise
     static let key = "action"
 }
 

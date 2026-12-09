@@ -21,6 +21,8 @@ struct WorkoutActivityAttributes: ActivityAttributes {
         /// The set just done, e.g. "Faite : 60 kg × 10".
         var lastSet: String?
         var isCardio: Bool?
+        /// Several exercises left: the "other exercise" button is shown.
+        var canSwitch: Bool?
 
         var isResting: Bool {
             guard let s = restStart, let e = restEnd else { return false }
@@ -55,6 +57,19 @@ struct CompleteSetIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         await LiveActivityActions.run(.completeSet)
+        return .result()
+    }
+}
+
+struct SwitchExerciseIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Autre exercice"
+    static var description = IntentDescription("Passe à l'exercice suivant pas encore fini (machine prise…).")
+    static var isDiscoverable = false
+
+    init() {}
+
+    func perform() async throws -> some IntentResult {
+        await LiveActivityActions.run(.switchExercise)
         return .result()
     }
 }

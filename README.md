@@ -11,6 +11,8 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 
 ### Nouveautés (dernière version)
 
+- **L'exercice que tu fais reste affiché** : si tu commences un exercice hors de l'ordre (machine prise…), l'écran verrouillé, les widgets et la montre restent dessus jusqu'à ce qu'il soit fini, et « Valider » valide bien celui-là. Nouveau bouton ⇄ **Autre exercice** sur l'écran verrouillé, les widgets et la montre pour passer à un autre exercice sans ouvrir l'app.
+- **Entre amis (2 iPhone) réparé** : reconnexion automatique quand un iPhone se verrouille, connexion plus fiable, noms qui correspondent même sans prénom, étapes et erreurs expliquées à l'écran.
 - **Séance sur l'écran verrouillé, sans déverrouiller** : quand tu valides une série, l'écran verrouillé (et la Dynamic Island) affiche le compte à rebours du repos avec la série suivante déjà écrite. À la fin du repos, il passe en « C'est parti » : touche **Valider la série** et le repos suivant démarre, et ainsi de suite. Pendant le repos : **+30 s** et **Passer**.
 - **Nouveaux widgets** : grand widget (jours de la semaine, tonnage, série de semaines, exercices de la prochaine séance avec bouton « Lancer », dernier record, dernière séance), widget « Prochaine séance », et pendant la séance les widgets de l'écran d'accueil deviennent une télécommande (repos, série à faire, bouton Valider).
 - **Apple Watch réparée** : la montre redemande tout à l'iPhone à chaque ouverture, et l'iPhone renvoie tout dès que l'app est installée sur la montre. Nouveau : **Réglages › Apple Watch** montre où ça bloque (montre jumelée ? Titan installé sur la montre ?) avec un bouton « Envoyer mes données à la montre » et un guide « Ça ne marche pas sur ma montre ».
