@@ -150,6 +150,14 @@ Les deux téléphones doivent avoir Titan, le Bluetooth et le Wi-Fi activés (pa
 
 Le code a été écrit sans pouvoir être compilé sur un Mac. Si Xcode affiche des erreurs au premier build, copie-les (menu *Report navigator* ou clic droit › *Copy*) et envoie-les : elles seront corrigées.
 
+## Idées de design (pour plus tard)
+
+Les propositions de style sont gardées ici, rien n'est encore appliqué à l'app :
+https://claude.ai/artifact/DAGt7ZN3ht3GcmFENVZo7D
+
+12 styles, chacun avec l'écran d'accueil et l'écran de séance : A à H, puis I · Carbone, J · Glace, K · Tuiles et L · Noir & blanc.
+Le jour où tu en choisis un (ou un mélange), il suffit de le dire pour l'appliquer à l'iPhone, aux widgets, à l'écran verrouillé et à la Watch.
+
 ## Avertissement
 
 Les 1RM et pourcentages sont des estimations issues des tables d'entraînement classiques. En cas de douleur, arrête l'exercice et consulte un professionnel de santé.

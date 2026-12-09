@@ -476,7 +476,10 @@ final class WorkoutEngine {
         guard var w = active, valid(w, ex, lane, set) else { return }
         if w.exercises[ex].lanes[lane].sets[set].done {
             w.exercises[ex].lanes[lane].sets[set].done = false
+            // Unticked by mistake: this exercise is the one in progress again, and the lock screen shows that set.
+            w.focus = ex
             commit(w)
+            updateActivity()
             sync()
             return
         }
