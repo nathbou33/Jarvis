@@ -80,3 +80,37 @@ enum GymMigration {
         UserDefaults.standard.set(current, forKey: key)
     }
 }
+
+/// The program was rebalanced (more arms, a bit less back, Seated Dip machine instead of bar dips): offered once.
+enum ProgramMigration {
+    private static let key = "titan.programVersion"
+    static let current = 2
+
+    static func shouldOffer(templates: [WorkoutTemplate]) -> Bool {
+        guard UserDefaults.standard.integer(forKey: key) < current else { return false }
+        if templates.isEmpty {
+            // New install: the program is already the new one.
+            done()
+            return false
+        }
+        return true
+    }
+
+    static func done() { UserDefaults.standard.set(current, forKey: key) }
+
+    /// "Garder le mien": only the bar dips become the Seated Dip machine (if the gym has it).
+    @MainActor
+    static func replaceWeightedDips(templates: [WorkoutTemplate], gym: Gym?) {
+        guard gym?.equipment.contains(.tricepsMachine) ?? true else { return }
+        for t in templates {
+            var list = t.exercises
+            guard !list.contains(where: { $0.exerciseID == "tricepsMachine" }) else { continue }
+            var changed = false
+            for i in list.indices where list[i].exerciseID == "dips" {
+                list[i].exerciseID = "tricepsMachine"
+                changed = true
+            }
+            if changed { t.exercises = list }
+        }
+    }
+}

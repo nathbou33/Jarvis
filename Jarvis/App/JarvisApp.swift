@@ -81,7 +81,9 @@ struct MainTabs: View {
     @Query private var templates: [WorkoutTemplate]
     @Query private var records: [PersonalRecord]
     @Query private var gyms: [Gym]
+    @Environment(\.modelContext) private var context
     @State private var tab: AppTab = .home
+    @State private var offerNewProgram = false
 
     var body: some View {
         TabView(selection: $tab) {
@@ -105,7 +107,25 @@ struct MainTabs: View {
         .toolbarBackground(JarvisPalette.ink.opacity(0.92), for: .tabBar)
         .onAppear {
             GymMigration.run(gyms)
+            offerNewProgram = ProgramMigration.shouldOffer(templates: templates)
             refreshWidget()
+        }
+        .alert("Nouveau programme plus équilibré", isPresented: $offerNewProgram) {
+            Button("Installer le nouveau programme") {
+                if let p = profiles.first {
+                    ProgramFactory.install(context: context, profile: p, gym: gyms.first { $0.id == p.activeGymID } ?? gyms.first)
+                }
+                ProgramMigration.done()
+                refreshWidget()
+            }
+            Button("Garder le mien", role: .cancel) {
+                ProgramMigration.replaceWeightedDips(templates: templates, gym: gyms.first { $0.id == profiles.first?.activeGymID } ?? gyms.first)
+                try? context.save()
+                ProgramMigration.done()
+                refreshWidget()
+            }
+        } message: {
+            Text("Autant de travail pour les bras que pour les gros muscles (12 séries de biceps et 12 de triceps par semaine), un peu moins de dos, et la machine Seated Dip (tu pousses les poignées vers le bas) à la place des dips aux barres. Tes séances passées et tes records sont gardés.")
         }
         .onChange(of: sessions.count) { refreshWidget() }
         .onChange(of: records.count) { refreshWidget() }

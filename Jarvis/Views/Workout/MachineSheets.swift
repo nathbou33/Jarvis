@@ -77,6 +77,8 @@ struct BusyMachineSheet: View {
     let exerciseID: String
     let equipment: Set<Equipment>
     let onPick: (ExerciseDef) -> Void
+    /// "Je ne le fais pas": takes the exercise out of today's workout.
+    var onRemove: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
 
     private var options: [ExerciseDef] {
@@ -109,6 +111,18 @@ struct BusyMachineSheet: View {
                             if !d.subtitle.isEmpty { Text(d.subtitle).font(.caption).foregroundStyle(JarvisPalette.cyan.opacity(0.85)) }
                             Text(d.equipment.map(\.label).joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary)
                         }
+                    }
+                }
+                if let onRemove {
+                    Section {
+                        Button(role: .destructive) {
+                            onRemove()
+                            dismiss()
+                        } label: {
+                            Label("Ne pas faire cet exercice aujourd'hui", systemImage: "trash")
+                        }
+                    } footer: {
+                        Text("Il est retiré de la séance du jour seulement : ton programme ne change pas.")
                     }
                 }
             }

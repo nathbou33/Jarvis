@@ -25,7 +25,8 @@ Assistant : prénom, objectif, salle (Fitness Park pré-coché, on décoche les 
 
 ## Programme et exercices
 
-- Programme A / B / C (pecs-épaules-triceps, dos-biceps, focus épaules & bras) + jambes optionnelle, généré selon le matériel de la salle.
+- Programme A / B / C (pecs-épaules-triceps, dos-biceps, épaules & bras) + jambes optionnelle, généré selon le matériel de la salle. **Équilibré** : par semaine environ biceps 12 séries, triceps 12, pecs 13, dos 10 (les bras ne doivent pas être moins travaillés que le dos).
+- Pour les triceps, « dips » = la **machine Seated Dip** (assis, on pousse les poignées vers le bas), jamais des dips lestés aux barres.
 - **115 exercices aux noms des fabricants** (Chest Press, Lat Pulldown, Pec Fly / Rear Delt, Hack Squat, Hip Thrust…) avec le nom français dessous. Chaque machine se renomme, garde ses réglages (siège, dossier…) et une photo.
 - Pour chaque exercice : **animation de démo** (zoom sur le corps, positions de départ et d'arrivée en pointillés, trajet du geste avec une flèche, muscle travaillé en orange, vrai rythme : effort rapide, retour lent, consigne en direct) + fiche technique (installation, exécution, respiration, erreurs, lien vidéo).
 - Unité de poids par exercice : « kg par haltère », « kg par bras », « kg total, barre comprise », « kg de la pile ».
@@ -48,7 +49,7 @@ Assistant : prénom, objectif, salle (Fitness Park pré-coché, on décoche les 
 
 ## Pendant la séance
 
-- Liste des exercices, séries à cocher, poids et reps modifiables. Changer un poids reporte la valeur sur les séries suivantes qui avaient l'ancienne.
+- Liste des exercices, séries à cocher, poids et reps modifiables. Bouton **Supprimer l'exercice** (pour la séance du jour seulement) si une machine est prise ou qu'on ne veut pas le faire. Changer un poids reporte la valeur sur les séries suivantes qui avaient l'ancienne.
 - **L'exercice en cours est celui que l'utilisateur a touché en dernier**, même hors de l'ordre du programme (machine prise). L'écran verrouillé, les widgets et la montre restent dessus jusqu'à ce qu'il soit fini. Bouton **⇄ Autre exercice** pour passer au prochain exercice non fini.
 - Minuteur de repos, +30 s, Passer, notification de fin de repos. Heure de fin estimée, avance / retard, temps restant avant l'heure limite (rouge sous 10 min).
 - **Coach vocal** dans les écouteurs (la musique baisse pendant qu'il parle) : série suivante, charge, tour du partenaire, fin du repos.
@@ -80,7 +81,7 @@ Assistant : prénom, objectif, salle (Fitness Park pré-coché, on décoche les 
 
 ## Entre amis
 
-- **Sur un seul iPhone** : jusqu'à 4 personnes, chacun ses charges, records et progression, séries en alternance (« au tour de … »).
+- **Sur un seul iPhone** : jusqu'à 4 personnes, chacun ses charges, records et progression, séries en alternance (« au tour de … »). **Un chrono de repos par personne** (prénom, couleur, compte à rebours, +30 s / Passer chacun) : valider une série ne relance pas le chrono de l'autre.
 - **Sur deux iPhone** : connexion directe sans internet (MultipeerConnectivity), même séance, progression de l'autre en direct. Doit **se reconnecter tout seul** quand un iPhone se verrouille ou revient au premier plan. Afficher l'état de chaque téléphone (invitation, connexion, connecté, refusé, perdu) et expliquer l'autorisation « réseau local ».
 - Classement en fin de séance.
 

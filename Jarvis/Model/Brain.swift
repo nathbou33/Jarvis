@@ -21,6 +21,9 @@ enum Brain {
         let slots: [Slot]
     }
 
+    /// Weekly sets (3 sessions): pecs 13, dos 10, épaules 6 + latérales 8, arrière d'épaule 6, biceps 12, triceps 12.
+    /// Arms get as much work as the big muscles; the back no longer gets more than everything else.
+    /// Triceps "dips" = the Seated Dip machine (push the handles down), never weighted dips at the bars.
     static let split: [DaySpec] = [
         DaySpec(name: "Séance A", subtitle: "Pecs · Épaules · Triceps", symbol: "bolt.fill", optional: false, slots: [
             Slot(candidates: ["bench", "chestPress", "dbBench", "smithBench", "smithIncline"], sets: 4, repMin: 6, repMax: 8, rest: 150),
@@ -28,24 +31,26 @@ enum Brain {
             Slot(candidates: ["dbShoulderPress", "shoulderPressMachine", "ohp"], sets: 3, repMin: 8, repMax: 10, rest: 120),
             Slot(candidates: ["cableFly", "pecDeck", "lowCableFly", "dbFly"], sets: 3, repMin: 12, repMax: 15, rest: 75),
             Slot(candidates: ["lateralRaise", "cableLateral", "lateralMachine"], sets: 4, repMin: 12, repMax: 15, rest: 60),
-            Slot(candidates: ["ropePushdown", "overheadCable", "tricepsExtensionMachine", "skullCrusher", "tricepsMachine", "barPushdown", "dips"], sets: 3, repMin: 10, repMax: 12, rest: 75),
+            Slot(candidates: ["tricepsMachine", "closeGripBench", "barPushdown", "tricepsExtensionMachine"], sets: 3, repMin: 8, repMax: 12, rest: 90),
+            Slot(candidates: ["overheadCable", "ropePushdown", "tricepsExtensionMachine", "dbOverhead", "skullCrusher"], sets: 3, repMin: 10, repMax: 12, rest: 75),
         ]),
         DaySpec(name: "Séance B", subtitle: "Dos · Biceps · Arrière d'épaule", symbol: "shield.lefthalf.filled", optional: false, slots: [
-            Slot(candidates: ["pullUp", "latPulldown", "assistedPullUp"], sets: 4, repMin: 6, repMax: 10, rest: 150),
-            Slot(candidates: ["barbellRow", "tBarRow", "rowMachine", "chestSupportedRow", "dbRow", "seatedRow"], sets: 4, repMin: 8, repMax: 10, rest: 120),
-            Slot(candidates: ["seatedRow", "highRow", "rowMachine", "dbRow", "closeGripPulldown"], sets: 3, repMin: 10, repMax: 12, rest: 90),
-            Slot(candidates: ["facePull", "reversePecDeck", "dbRearDelt"], sets: 3, repMin: 12, repMax: 15, rest: 60),
-            Slot(candidates: ["ezCurl", "barbellCurl", "cableCurl", "bicepsMachine", "dbCurl", "hammerCurl"], sets: 3, repMin: 8, repMax: 10, rest: 90),
-            Slot(candidates: ["hammerCurl", "inclineCurl", "preacherCurl", "cableCurl"], sets: 3, repMin: 10, repMax: 12, rest: 75),
+            Slot(candidates: ["latPulldown", "pullUp", "assistedPullUp"], sets: 4, repMin: 6, repMax: 10, rest: 150),
+            Slot(candidates: ["rowMachine", "chestSupportedRow", "seatedRow", "tBarRow", "barbellRow", "dbRow"], sets: 3, repMin: 8, repMax: 10, rest: 120),
+            Slot(candidates: ["reversePecDeck", "facePull", "dbRearDelt"], sets: 3, repMin: 12, repMax: 15, rest: 60),
+            Slot(candidates: ["ezCurl", "bicepsMachine", "barbellCurl", "dbCurl", "cableCurl"], sets: 3, repMin: 8, repMax: 10, rest: 90),
+            Slot(candidates: ["hammerCurl", "cableCurl", "dbCurl"], sets: 3, repMin: 10, repMax: 12, rest: 75),
+            Slot(candidates: ["preacherCurl", "bayesianCurl", "bicepsMachine", "concentrationCurl"], sets: 3, repMin: 10, repMax: 12, rest: 75),
         ]),
-        DaySpec(name: "Séance C", subtitle: "Haut du corps · Focus épaules & bras", symbol: "sparkles", optional: false, slots: [
-            Slot(candidates: ["inclineBench", "smithIncline", "dbIncline", "inclinePressMachine"], sets: 4, repMin: 6, repMax: 8, rest: 150),
-            Slot(candidates: ["closeGripPulldown", "highRow", "latPulldown", "pullUp", "seatedRow"], sets: 3, repMin: 8, repMax: 10, rest: 120),
-            Slot(candidates: ["ohp", "shoulderPressMachine", "dbShoulderPress"], sets: 3, repMin: 6, repMax: 8, rest: 150),
-            Slot(candidates: ["cableLateral", "lateralMachine", "lateralRaise"], sets: 3, repMin: 12, repMax: 15, rest: 60),
-            Slot(candidates: ["reversePecDeck", "dbRearDelt", "facePull"], sets: 3, repMin: 12, repMax: 15, rest: 60),
-            Slot(candidates: ["dips", "closeGripBench", "tricepsMachine", "assistedDip", "overheadCable"], sets: 3, repMin: 8, repMax: 12, rest: 90),
-            Slot(candidates: ["inclineCurl", "preacherCurl", "hammerCurl", "cableCurl"], sets: 3, repMin: 10, repMax: 12, rest: 75),
+        DaySpec(name: "Séance C", subtitle: "Épaules & bras · Pecs · Dos", symbol: "sparkles", optional: false, slots: [
+            Slot(candidates: ["inclineBench", "smithIncline", "dbIncline", "inclinePressMachine"], sets: 3, repMin: 6, repMax: 8, rest: 150),
+            Slot(candidates: ["highRow", "closeGripPulldown", "seatedRow", "latPulldown", "pullUp"], sets: 3, repMin: 8, repMax: 10, rest: 120),
+            Slot(candidates: ["shoulderPressMachine", "ohp", "dbShoulderPress"], sets: 3, repMin: 6, repMax: 8, rest: 150),
+            Slot(candidates: ["cableLateral", "lateralMachine", "lateralRaise"], sets: 4, repMin: 12, repMax: 15, rest: 60),
+            Slot(candidates: ["dbRearDelt", "facePull", "reversePecDeck", "cableRearDelt"], sets: 3, repMin: 12, repMax: 15, rest: 60),
+            Slot(candidates: ["closeGripBench", "tricepsMachine", "barPushdown", "tricepsExtensionMachine"], sets: 3, repMin: 8, repMax: 10, rest: 90),
+            Slot(candidates: ["inclineCurl", "bayesianCurl", "cableCurl", "dbCurl"], sets: 3, repMin: 10, repMax: 12, rest: 75),
+            Slot(candidates: ["ropePushdown", "dbOverhead", "overheadCable", "tricepsExtensionMachine"], sets: 3, repMin: 10, repMax: 12, rest: 75),
         ]),
         DaySpec(name: "Jambes", subtitle: "Optionnelle · Quadriceps · Ischios · Fessiers · Mollets", symbol: "figure.step.training", optional: true, slots: [
             Slot(candidates: ["squat", "hackSquat", "legPress", "smithSquat", "seatedLegPress"], sets: 4, repMin: 6, repMax: 8, rest: 180),

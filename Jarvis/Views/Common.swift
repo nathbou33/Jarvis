@@ -29,6 +29,7 @@ enum ProgramFactory {
                                            order: i, isOptional: d.spec.optional, exercises: d.exercises))
         }
         try? context.save()
+        ProgramMigration.done()
     }
 }
 

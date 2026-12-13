@@ -78,6 +78,13 @@ struct ActiveExercise: Codable, Identifiable, Hashable {
     var cue: String { ExerciseLibrary.def(exerciseID)?.cue ?? "" }
 }
 
+/// One person's rest when several people share the iPhone: each one has their own chrono.
+struct MemberRest: Codable, Hashable {
+    var memberID: UUID
+    var start: Date
+    var end: Date
+}
+
 struct ActiveWorkout: Codable {
     var id = UUID()
     var templateID: UUID?
@@ -99,6 +106,10 @@ struct ActiveWorkout: Codable {
     /// The exercise being done now, even out of the programme's order (a machine was taken…):
     /// the last one where a set was validated or changed. Lock screen, widget and Watch stay on it until it's finished.
     var focus: Int?
+    /// Several people on one iPhone: everyone's rest (one chrono per person).
+    var rests: [MemberRest]?
+    /// Whose rest the main chrono (lock screen, widget, Watch) shows.
+    var restMember: UUID?
 
     var isCardioOnly: Bool { exercises.isEmpty && !cardio.isEmpty }
     var runningCardio: CardioBlock? { cardio.first { $0.isRunning } }
@@ -135,6 +146,39 @@ struct ActiveWorkout: Codable {
     }
 
     func member(_ lane: Lane) -> CrewMember? { crew.first { $0.id == lane.memberID } }
+
+    /// Rests to show, in the order of the crew (one row per person).
+    var memberRests: [MemberRest] {
+        guard isGroup else { return [] }
+        let list = rests ?? []
+        return crew.compactMap { m in list.first { $0.memberID == m.id } }
+    }
+
+    /// Next set of one person (exercise in progress first).
+    func nextSet(for memberID: UUID) -> (ex: Int, lane: Int, set: Int)? {
+        for i in nextOrder {
+            guard let l = exercises[i].lanes.firstIndex(where: { $0.memberID == memberID }),
+                  let j = exercises[i].lanes[l].sets.firstIndex(where: { !$0.done }) else { continue }
+            return (i, l, j)
+        }
+        return nil
+    }
+
+    /// The main chrono follows the most recent rest still running.
+    mutating func syncMainRest() {
+        guard isGroup else { return }
+        let live = (rests ?? []).filter { $0.end > Date() }
+        if let r = live.max(by: { $0.start < $1.start }) {
+            restStart = r.start
+            restEnd = r.end
+            restMember = r.memberID
+            restLabel = "Repos de \(crew.first { $0.id == r.memberID }?.name ?? "")"
+        } else {
+            restStart = nil
+            restEnd = nil
+            restMember = nil
+        }
+    }
 
     var myVolume: Double {
         exercises.reduce(0) { t, e in
@@ -500,6 +544,13 @@ final class WorkoutEngine {
             w.restEnd = Date().addingTimeInterval(rest)
             let nextWho = w.member(w.exercises[n.ex].lanes[n.lane])
             w.restLabel = w.isGroup ? "\(who?.name ?? "") · au tour de \(nextWho?.name ?? "")" : e.name
+            if w.isGroup, let who {
+                // Everyone keeps their own chrono: the partner's rest doesn't restart.
+                var list = (w.rests ?? []).filter { $0.memberID != who.id }
+                list.append(MemberRest(memberID: who.id, start: w.restStart!, end: w.restEnd!))
+                w.rests = list
+                w.restMember = who.id
+            }
             scheduleRestNotification(at: w.restEnd!, next: w)
             let nextText = describe(n, in: w)
             if w.isGroup, n.lane != lane {
@@ -513,6 +564,9 @@ final class WorkoutEngine {
         } else {
             w.restStart = nil
             w.restEnd = nil
+            w.rests = nil
+            w.restMember = nil
+            clearRestNotification()
             VoiceCoach.shared.cancelTimers()
             VoiceCoach.shared.say("Dernière série validée. Tu peux terminer la séance.")
         }
@@ -625,6 +679,30 @@ final class WorkoutEngine {
         w.exercises[ex] = ActiveExercise(exerciseID: def.id, name: def.name, repMin: old.repMin, repMax: old.repMax, rest: old.rest,
                                          isBarbell: def.isBarbell, increment: def.increment, percent: old.percent, lanes: lanes)
         commit(w)
+        sync()
+    }
+
+    /// Takes an exercise out of today's workout (machine taken, no time, no wish to do it). The programme doesn't change.
+    func removeExercise(ex: Int) {
+        guard var w = active, w.exercises.indices.contains(ex) else { return }
+        w.exercises.remove(at: ex)
+        if let f = w.focus {
+            w.focus = f == ex ? nil : (f > ex ? f - 1 : f)
+        }
+        if w.next == nil {
+            // Nothing left to do: no rest to wait for.
+            w.restStart = nil
+            w.restEnd = nil
+            w.rests = nil
+            w.restMember = nil
+            clearRestNotification()
+            VoiceCoach.shared.cancelTimers()
+        } else if let end = w.restEnd, w.isResting {
+            scheduleRestNotification(at: end, next: w)
+        }
+        commit(w)
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        updateActivity()
         sync()
     }
 
@@ -747,8 +825,21 @@ final class WorkoutEngine {
 
     // MARK: Rest timer
 
-    func addRest(_ seconds: TimeInterval) {
-        guard var w = active, let end = w.restEnd else { return }
+    /// +30 s. With several people on the iPhone, `member` says whose chrono (else the one on the lock screen).
+    func addRest(_ seconds: TimeInterval, member: UUID? = nil) {
+        guard var w = active else { return }
+        if w.isGroup, let id = member ?? w.restMember, var list = w.rests, let i = list.firstIndex(where: { $0.memberID == id }) {
+            if list[i].end <= .now { list[i].start = .now }
+            list[i].end = max(list[i].end, .now).addingTimeInterval(seconds)
+            w.rests = list
+            w.syncMainRest()
+            commit(w)
+            scheduleRestNotification(at: list[i].end, next: w)
+            updateActivity()
+            sync()
+            return
+        }
+        guard let end = w.restEnd else { return }
         let base = max(end, .now)
         w.restEnd = base.addingTimeInterval(seconds)
         if w.restStart == nil { w.restStart = .now }
@@ -759,10 +850,24 @@ final class WorkoutEngine {
         sync()
     }
 
-    func skipRest() {
+    /// "Passer". With several people on the iPhone, `member` says whose chrono (else the one on the lock screen).
+    func skipRest(member: UUID? = nil) {
         guard var w = active else { return }
+        if w.isGroup, let id = member ?? w.restMember, w.rests?.contains(where: { $0.memberID == id }) == true {
+            let wasMain = w.restMember == id
+            w.rests?.removeAll { $0.memberID == id }
+            w.syncMainRest()
+            commit(w)
+            if wasMain { VoiceCoach.shared.cancelTimers() }
+            scheduleRestNotification(at: w.restEnd ?? .now, next: w)
+            updateActivity()
+            sync()
+            return
+        }
         w.restStart = nil
         w.restEnd = nil
+        w.rests = nil
+        w.restMember = nil
         commit(w)
         clearRestNotification()
         VoiceCoach.shared.cancelTimers()
@@ -985,6 +1090,10 @@ final class WorkoutEngine {
     }
 
     private func scheduleRestNotification(at date: Date, next w: ActiveWorkout) {
+        if w.isGroup {
+            scheduleMemberNotifications(w)
+            return
+        }
         let c = UNMutableNotificationContent()
         c.title = "Repos terminé"
         if let n = w.next {
@@ -1001,8 +1110,30 @@ final class WorkoutEngine {
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "rest", content: c, trigger: t))
     }
 
+    /// Several people on one iPhone: one "rest over" notification per person, with their next set.
+    private func scheduleMemberNotifications(_ w: ActiveWorkout) {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["rest"] + w.crew.map { "rest.\($0.id)" })
+        for r in w.memberRests where r.end > Date() {
+            let name = w.crew.first { $0.id == r.memberID }?.name ?? ""
+            let c = UNMutableNotificationContent()
+            c.title = "\(name) : repos terminé"
+            if let n = w.nextSet(for: r.memberID) {
+                let e = w.exercises[n.ex], s = e.lanes[n.lane].sets[n.set]
+                c.body = "\(e.name) : \(Fmt.kg(s.weight ?? 0)) × \(s.reps ?? s.targetReps)\(s.isWarmup ? " (échauffement)" : "")"
+            } else {
+                c.body = "Série suivante !"
+            }
+            c.sound = .default
+            c.interruptionLevel = .timeSensitive
+            let t = UNTimeIntervalNotificationTrigger(timeInterval: max(1, r.end.timeIntervalSinceNow), repeats: false)
+            center.add(UNNotificationRequest(identifier: "rest.\(r.memberID)", content: c, trigger: t))
+        }
+    }
+
     private func clearRestNotification() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rest"])
+        let ids = ["rest"] + (active?.crew.map { "rest.\($0.id)" } ?? [])
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
     }
 
     // MARK: Live Activity

@@ -11,6 +11,13 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 
 ### Nouveautés (dernière version)
 
+- **Un chrono par personne entre amis** : à plusieurs sur un iPhone, chacun a son propre repos (son prénom, sa couleur, son compte à rebours, son exercice suivant), avec ses boutons +30 s et Passer. Valider une série ne relance plus le chrono de l'autre. Une notification par personne à la fin de son repos.
+- **Supprimer un exercice de la séance** : menu ⋯ de l'exercice › **Supprimer l'exercice** (ou « Machine occupée » › « Ne pas faire cet exercice aujourd'hui »). Seulement pour la séance du jour : le programme ne change pas.
+- **Programme rééquilibré** : autant de travail pour les bras que pour les gros muscles. Par semaine : biceps 12 séries, triceps 12, pecs 13, dos 10 (avant : dos 14, triceps 6). Au prochain lancement, Titan propose d'installer le nouveau programme ou de garder le tien.
+- **Dips = la machine Seated Dip** : assis, tu pousses les poignées vers le bas. Les dips aux barres parallèles ne sont plus proposés dans le programme.
+
+### Mise à jour précédente (écran verrouillé, widgets, montre)
+
 - **L'exercice que tu fais reste affiché** : si tu commences un exercice hors de l'ordre (machine prise…), l'écran verrouillé, les widgets et la montre restent dessus jusqu'à ce qu'il soit fini, et « Valider » valide bien celui-là. Nouveau bouton ⇄ **Autre exercice** sur l'écran verrouillé, les widgets et la montre pour passer à un autre exercice sans ouvrir l'app.
 - **Entre amis (2 iPhone) réparé** : reconnexion automatique quand un iPhone se verrouille, connexion plus fiable, noms qui correspondent même sans prénom, étapes et erreurs expliquées à l'écran.
 - **Séance sur l'écran verrouillé, sans déverrouiller** : quand tu valides une série, l'écran verrouillé (et la Dynamic Island) affiche le compte à rebours du repos avec la série suivante déjà écrite. À la fin du repos, il passe en « C'est parti » : touche **Valider la série** et le repos suivant démarre, et ainsi de suite. Pendant le repos : **+30 s** et **Passer**.
@@ -51,7 +58,7 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 - **Niveaux, badges et défis** : XP à chaque séance, 8 rangs (Recrue → Iron Legend), 26 badges, 4 défis par semaine.
 - **Cartes à partager** (Instagram, WhatsApp…) : fin de séance, record, niveau.
 - **Nutrition simple** : objectifs protéines / calories / eau selon ton poids et ton objectif, ajout rapide d'aliments, estimation d'un repas par l'IA (texte ou photo).
-- **Séances guidées** : programme A / B / C (pecs-épaules-triceps, dos-biceps, focus épaules & bras) + séance jambes optionnelle, généré selon le matériel de **ta salle**.
+- **Séances guidées** : programme A / B / C (pecs-épaules-triceps, dos-biceps, épaules & bras), équilibré pour que les bras travaillent autant que le dos et les pecs, + séance jambes optionnelle, généré selon le matériel de **ta salle**.
 - **Charges calculées automatiquement** : double progression (reps puis charge), conseils « monte / garde / redescends » à chaque exercice, poids de la dernière fois.
 - **Séries à 65 %** (ou tout autre %) du 1RM : Titan calcule la charge, le nombre de reps et de séries, arrondit aux disques et montre le chargement de la barre.
 - **Records (PR)** : **toutes les séries lues sont gardées** (option « seulement la meilleure »), les exercices inconnus sont enregistrés avec leur nom, et chaque ligne lue est listée avec ce que Titan en a fait (+ pour transformer une ligne ignorée en record). Saisie manuelle, **texte collé** ou **photo** (capture d'une autre app comme Strong ou Hevy, tableau ou écran de la salle, carnet). La lecture sur l'iPhone reconstruit les lignes et les colonnes des tableaux, comprend `100 kg × 5`, `3x8 @ 80`, `80kg 3x8`, `5 reps à 100`, `1RM 120`, les noms anglais et les livres ; si elle n'est pas sûre et qu'une clé est enregistrée, l'**IA Claude** prend le relais automatiquement. 1RM estimé, table des charges pour 1 à 15 reps, courbe d'évolution.

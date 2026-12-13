@@ -14,6 +14,7 @@ struct ExerciseCard: View {
     @State private var showMachine = false
     @State private var showHistory = false
     @State private var showDemo = false
+    @State private var askRemove = false
     private let store = MachineStore.shared
 
     private var def: ExerciseDef? { ExerciseLibrary.def(exercise.exerciseID) }
@@ -72,6 +73,8 @@ struct ExerciseCard: View {
                     Button { showSwap = true } label: { Label("Remplacer l'exercice", systemImage: "arrow.triangle.2.circlepath") }
                     Button { showMachine = true } label: { Label("Nom & réglages de la machine", systemImage: "slider.horizontal.below.rectangle") }
                     Button { showCue.toggle() } label: { Label("Conseil technique", systemImage: "lightbulb") }
+                    Divider()
+                    Button(role: .destructive) { askRemove = true } label: { Label("Supprimer l'exercice", systemImage: "trash") }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).foregroundStyle(JarvisPalette.cyan)
                         .frame(width: 44, height: 44)
@@ -156,8 +159,17 @@ struct ExerciseCard: View {
             ExercisePicker(equipment: equipment, title: "Remplacer") { onSwap($0) }
         }
         .sheet(isPresented: $showBusy) {
-            BusyMachineSheet(exerciseID: exercise.exerciseID, equipment: equipment) { onSwap($0) }
+            BusyMachineSheet(exerciseID: exercise.exerciseID, equipment: equipment, onPick: { onSwap($0) },
+                             onRemove: { engine.removeExercise(ex: index) })
                 .presentationDetents([.medium, .large])
+        }
+        .confirmationDialog("Supprimer \(def?.name ?? exercise.name) de la séance ?", isPresented: $askRemove, titleVisibility: .visible) {
+            Button("Supprimer l'exercice", role: .destructive) { withAnimation { engine.removeExercise(ex: index) } }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text(exercise.doneCount > 0
+                 ? "Les séries déjà validées de cet exercice ne seront pas enregistrées. Ton programme ne change pas."
+                 : "Seulement pour aujourd'hui : ton programme ne change pas.")
         }
         .sheet(isPresented: $showMachine) {
             MachineSheet(exerciseID: exercise.exerciseID)

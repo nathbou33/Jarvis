@@ -265,7 +265,10 @@ struct RestBar: View {
     @Environment(WorkoutEngine.self) private var engine
 
     var body: some View {
-        if let w = engine.active, let end = w.restEnd, let start = w.restStart, end > start {
+        if let w = engine.active, !w.memberRests.isEmpty {
+            GroupRestBar(workout: w)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if let w = engine.active, let end = w.restEnd, let start = w.restStart, end > start {
             TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
                 let left = end.timeIntervalSince(ctx.date)
                 let total = end.timeIntervalSince(start)
@@ -306,6 +309,64 @@ struct RestBar: View {
             }
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+}
+
+/// Several people on one iPhone: one chrono per person, each with its own +30 s and Passer.
+private struct GroupRestBar: View {
+    let workout: ActiveWorkout
+    @Environment(WorkoutEngine.self) private var engine
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
+            VStack(spacing: 8) {
+                ForEach(workout.memberRests, id: \.memberID) { r in
+                    row(r, now: ctx.date)
+                }
+            }
+            .padding(10)
+            .background {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .fill(JarvisPalette.ink.opacity(0.94))
+                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(.white.opacity(0.12)))
+                    .shadow(color: .black.opacity(0.5), radius: 16)
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 6)
+        }
+    }
+
+    private func row(_ r: MemberRest, now: Date) -> some View {
+        let member = workout.crew.first { $0.id == r.memberID }
+        let color = CrewColors.color(member?.colorIndex ?? 0)
+        let left = r.end.timeIntervalSince(now)
+        let total = max(1, r.end.timeIntervalSince(r.start))
+        let next = workout.nextSet(for: r.memberID).map { workout.exercises[$0.ex].name }
+        return HStack(spacing: 12) {
+            ZStack {
+                Circle().stroke(color.opacity(0.25), lineWidth: 4)
+                Circle()
+                    .trim(from: 0, to: max(0, min(1, left / total)))
+                    .stroke(left > 0 ? color : JarvisPalette.green, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 36, height: 36)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(member?.name ?? "").font(.caption.weight(.bold)).foregroundStyle(color).lineLimit(1)
+                Text(left > 0 ? Fmt.clock(left) : "À toi !").mono(24, .heavy).foregroundStyle(.white)
+                if let next { Text(next).font(.caption2).foregroundStyle(.white.opacity(0.6)).lineLimit(1) }
+            }
+            Spacer(minLength: 4)
+            Button("+30 s") { engine.addRest(30, member: r.memberID) }
+                .font(.subheadline.weight(.bold)).padding(.horizontal, 10).frame(minHeight: 44)
+                .background(Capsule().fill(.white.opacity(0.12)))
+            Button(left > 0 ? "Passer" : "OK") { engine.skipRest(member: r.memberID) }
+                .font(.subheadline.weight(.bold)).padding(.horizontal, 10).frame(minHeight: 44)
+                .background(Capsule().fill(.white.opacity(0.12)))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 6)
+        .sensoryFeedback(.success, trigger: left <= 0)
     }
 }
 
