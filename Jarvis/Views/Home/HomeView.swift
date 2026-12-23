@@ -34,6 +34,7 @@ struct HomeView: View {
                     header
                     reactor
                     nextWorkout
+                    StrengthRankCard()
                     levelCard
                     stats
                     quickActions

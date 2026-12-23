@@ -108,7 +108,8 @@ Assistant : prénom, objectif, salle (Fitness Park pré-coché, on décoche les 
 
 ## Motivation et divers
 
-- XP, 8 rangs (Recrue → Iron Legend), 26 badges, 4 défis par semaine.
+- XP, 8 titres (Recrue → Iron Legend), 26 badges, 4 défis par semaine.
+- **Rang de force** (séparé de l'XP) : Bronze, Argent, Or, Platine, Diamant, Titan. 1RM estimé des 6 derniers mois (reps plafonnées à 12) divisé par le poids de corps, avec des seuils par muscle (pecs, dos, épaules, biceps, triceps, jambes) et un coefficient par exercice ; barème hommes / femmes au choix. Rang général = moyenne. Pour chaque muscle, dire quoi soulever pour le rang suivant, et annoncer les rangs gagnés en fin de séance.
 - Cartes à partager (fin de séance, record, niveau).
 - Rappels d'entraînement (jours et heure, pas de rappel si déjà entraîné).
 - Siri / Raccourcis : « Lance ma séance Titan ».

@@ -380,6 +380,31 @@ struct SummarySheet: View {
     @Query private var profiles: [Profile]
     @Query private var nutrition: [NutritionDay]
     @Query(sort: \BodyEntry.date, order: .reverse) private var bodyEntries: [BodyEntry]
+    @AppStorage(StrengthRank.femaleKey) private var female = false
+
+    private struct RankUp: Identifiable {
+        let label: String
+        let tier: StrengthRank.Tier
+        let first: Bool
+        var id: String { label }
+    }
+
+    /// Strength ranks gained (or obtained for the first time) with this workout.
+    private var rankUps: [RankUp] {
+        guard let bodyWeight = bodyEntries.first(where: { $0.weight != nil })?.weight else { return [] }
+        let now = StrengthRank.compute(sessions: sessions, records: records, bodyWeight: bodyWeight, female: female)
+        let before = StrengthRank.compute(sessions: Array(sessions.dropFirst()), records: records.filter { $0.date < summary.date },
+                                          bodyWeight: bodyWeight, female: female)
+        var out: [RankUp] = []
+        if let t = now.tier, let old = before.tier, !before.isProvisional, t > old {
+            out.append(RankUp(label: "Rang général", tier: t, first: false))
+        }
+        for (a, b) in zip(now.areas, before.areas) {
+            guard let t = a.tier, b.tier.map({ t > $0 }) ?? true else { continue }
+            out.append(RankUp(label: a.area.label, tier: t, first: b.tier == nil))
+        }
+        return out
+    }
 
     var body: some View {
         let total = Gamification.totalXP(sessions: sessions, records: records, profile: profiles.first)
@@ -390,6 +415,7 @@ struct SummarySheet: View {
         let older = Gamification.badges(sessions: Array(sessions.dropFirst()), records: records.filter { $0.date < summary.date },
                                         nutrition: nutrition, profile: profiles.first, proteinGoal: goal)
         let newBadges = now.filter { b in b.earned && !(older.first { $0.id == b.id }?.earned ?? false) }
+        let ranks = rankUps
         return ScrollView {
             VStack(spacing: 20) {
                 Image(systemName: summary.prs.isEmpty ? "checkmark.seal.fill" : "trophy.fill")
@@ -420,6 +446,20 @@ struct SummarySheet: View {
                         Label("Niveau supérieur !", systemImage: "arrow.up.circle.fill").font(.headline).foregroundStyle(level.color)
                     } else {
                         Text("\(level.next - level.xp) XP avant le niveau \(level.level + 1)").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if !ranks.isEmpty {
+                    Card(tint: JarvisPalette.gold) {
+                        HUDLabel("Rang de force", color: JarvisPalette.gold)
+                        ForEach(ranks) { r in
+                            HStack(spacing: 12) {
+                                RankBadge(tier: r.tier, size: 32)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    Text("\(r.label) : \(r.tier.name)").font(.headline).foregroundStyle(.white)
+                                    Text(r.first ? "Premier classement" : "Tu montes d'un rang !").font(.caption).foregroundStyle(r.tier.color)
+                                }
+                            }
+                        }
                     }
                 }
                 if !newBadges.isEmpty {

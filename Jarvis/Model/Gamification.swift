@@ -49,13 +49,14 @@ enum Gamification {
 
     static func rankFor(_ level: Int) -> (String, Color) {
         switch level {
+        // Not the metals of the strength rank (StrengthRank): these reward regularity.
         case ..<5: ("Recrue", Color(white: 0.75))
-        case 5..<10: ("Bronze", Color(red: 0.85, green: 0.55, blue: 0.3))
-        case 10..<15: ("Argent", Color(red: 0.8, green: 0.85, blue: 0.9))
-        case 15..<20: ("Or", JarvisPalette.gold)
-        case 20..<30: ("Platine", JarvisPalette.cyan)
-        case 30..<40: ("Diamant", Color(red: 0.6, green: 0.7, blue: 1))
-        case 40..<50: ("Titan", JarvisPalette.red)
+        case 5..<10: ("Adepte", Color(red: 0.85, green: 0.55, blue: 0.3))
+        case 10..<15: ("Fidèle", Color(red: 0.8, green: 0.85, blue: 0.9))
+        case 15..<20: ("Pilier", JarvisPalette.gold)
+        case 20..<30: ("Locomotive", JarvisPalette.cyan)
+        case 30..<40: ("Phénomène", Color(red: 0.6, green: 0.7, blue: 1))
+        case 40..<50: ("Légende", JarvisPalette.red)
         default: ("Iron Legend", JarvisPalette.green)
         }
     }

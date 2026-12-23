@@ -11,6 +11,10 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 
 ### Nouveautés (dernière version)
 
+- **Rang de force** : Bronze → Argent → Or → Platine → Diamant → Titan, calculé à partir de tes charges par rapport à ton poids de corps, muscle par muscle (pecs, dos, épaules, biceps, triceps, jambes) et au global. Carte sur l'accueil ; l'écran détaillé dit quoi soulever pour passer au rang suivant (« 8 reps à 70 kg »), et la fin de séance annonce les rangs gagnés. Les titres du niveau d'XP changent (Recrue, Adepte, Fidèle…) pour ne pas les confondre.
+
+### Mise à jour du programme et du mode entre amis
+
 - **Un chrono par personne entre amis** : à plusieurs sur un iPhone, chacun a son propre repos (son prénom, sa couleur, son compte à rebours, son exercice suivant), avec ses boutons +30 s et Passer. Valider une série ne relance plus le chrono de l'autre. Une notification par personne à la fin de son repos.
 - **Supprimer un exercice de la séance** : menu ⋯ de l'exercice › **Supprimer l'exercice** (ou « Machine occupée » › « Ne pas faire cet exercice aujourd'hui »). Seulement pour la séance du jour : le programme ne change pas.
 - **Programme rééquilibré** : autant de travail pour les bras que pour les gros muscles. Par semaine : biceps 12 séries, triceps 12, pecs 13, dos 10 (avant : dos 14, triceps 6). Au prochain lancement, Titan propose d'installer le nouveau programme ou de garder le tien.
@@ -55,7 +59,7 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
   - **sur un seul iPhone** : jusqu'à 4 personnes, chacun ses charges, ses records et sa progression, séries en alternance ;
   - **sur deux iPhone** : connexion directe sans internet (Bluetooth / Wi-Fi), même séance, progression de l'autre en direct.
   - Classement en fin de séance.
-- **Niveaux, badges et défis** : XP à chaque séance, 8 rangs (Recrue → Iron Legend), 26 badges, 4 défis par semaine.
+- **Niveaux, badges et défis** : XP à chaque séance, 8 titres (Recrue → Iron Legend), 26 badges, 4 défis par semaine.
 - **Cartes à partager** (Instagram, WhatsApp…) : fin de séance, record, niveau.
 - **Nutrition simple** : objectifs protéines / calories / eau selon ton poids et ton objectif, ajout rapide d'aliments, estimation d'un repas par l'IA (texte ou photo).
 - **Séances guidées** : programme A / B / C (pecs-épaules-triceps, dos-biceps, épaules & bras), équilibré pour que les bras travaillent autant que le dos et les pecs, + séance jambes optionnelle, généré selon le matériel de **ta salle**.
