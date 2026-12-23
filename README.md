@@ -11,7 +11,7 @@ Pensée pour la prise de muscle en 3 séances haut du corps par semaine, jambes 
 
 Le dossier `docs/` contient Titan en site web : rien à installer depuis un Mac et pas d'expiration au bout de 7 jours.
 
-1. Ouvre https://nathbou33.github.io/jarvis/ dans **Safari** sur l'iPhone.
+1. Ouvre https://nathbou33.github.io/Jarvis/ dans **Safari** sur l'iPhone.
 2. Touche **Partager** › **Sur l'écran d'accueil**, puis ouvre Titan avec la nouvelle icône (fais-le avant d'enregistrer des séances).
 
 Elle reprend le programme, les charges automatiques, les chronos de repos (un par personne), le rang de force, les records, les progrès et la Yanga, et marche sans réseau après la première ouverture. Les données restent dans le téléphone (Réglages › Sauvegarder mes données). Pour récupérer les séances de l'app iPhone : Réglages de l'app › Exporter mes séances (CSV), puis Réglages du site › Importer.
