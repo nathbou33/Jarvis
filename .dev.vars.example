@@ -1,0 +1,4 @@
+# Copier ce fichier en .dev.vars pour travailler en local.
+# DEV=1 : les mails ne partent pas, ils s'affichent sur /dev/courriels.
+DEV=1
+ADMIN_EMAIL=moi@example.com

@@ -1,0 +1,20 @@
+{
+  "name": "bonsuivi",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler d1 migrations apply bonsuivi --local && wrangler dev --test-scheduled",
+    "test": "vitest run",
+    "types": "tsc --noEmit",
+    "deploy": "wrangler d1 migrations apply bonsuivi --remote && wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^5.0.5"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

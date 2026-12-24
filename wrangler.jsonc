@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bonsuivi",
+  "main": "src/index.tsx",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "bonsuivi",
+      // Remplacer par l'identifiant que donne « wrangler d1 create bonsuivi ».
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "vars": {
+    // Adresse publique du site, sans barre à la fin.
+    "ADRESSE_SITE": "http://localhost:8787",
+    // Adresse d'envoi, sur un domaine validé chez Resend.
+    "ADRESSE_ENVOI": "relances@example.com",
+    // Mentions légales : obligatoires avant d'ouvrir le site au public.
+    "EDITEUR_NOM": "",
+    "EDITEUR_ADRESSE": "",
+    "EDITEUR_SIREN": "",
+    "CONTACT_EMAIL": ""
+  }
+}
