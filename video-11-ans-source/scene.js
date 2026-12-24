@@ -72,11 +72,11 @@ S.intro=t=>{ // phones rain
   const jk=P(t,jn-.1,.4);pill('JOUR ET NUIT',CX,770,jk,32)})};
 S.clock=t=>{const s=LN['03'].s,q=wt('03','quatre'),k=eo(P(t,s-.3,.6));
  stage(cur,t,{x:CX,z:.86},[{x:CX,a:.75}],()=>{floorGlow(CX,FL,220,.8);man(CX,FL,1,{ph:1,hd:1})},()=>{
-  const R=250*mix(.8,1,k),cy=640,a=TAU*(4.5/24)*io(P(t,q-.1,1.5));u.save();u.translate(CX,cy);u.lineWidth=7;u.strokeStyle='#fff';u.fillStyle='rgba(6,5,8,.85)';u.beginPath();u.arc(0,0,R,0,TAU);u.fill();u.stroke();
+  const R=250*mix(.8,1,k),cy=640,a=TAU*(4.5/24)*io(P(t,q-.1,1.15));u.save();u.translate(CX,cy);u.lineWidth=7;u.strokeStyle='#fff';u.fillStyle='rgba(6,5,8,.85)';u.beginPath();u.arc(0,0,R,0,TAU);u.fill();u.stroke();
   u.fillStyle=Y;u.globalAlpha=.95;u.beginPath();u.moveTo(0,0);u.arc(0,0,R-20,-PI/2,-PI/2+a);u.fill();u.globalAlpha=1;
   u.strokeStyle='#fff';for(let i=0;i<24;i++){const b=i*TAU/24;u.lineWidth=i%6?4:9;u.beginPath();u.moveTo(Math.cos(b)*(R-16),Math.sin(b)*(R-16));u.lineTo(Math.cos(b)*(R-(i%6?32:46)),Math.sin(b)*(R-(i%6?32:46)));u.stroke()}
   u.lineWidth=11;u.lineCap='round';u.beginPath();u.moveTo(0,0);u.lineTo(Math.cos(a-PI/2)*(R-60),Math.sin(a-PI/2)*(R-60));u.stroke();u.fillStyle='#fff';u.beginPath();u.arc(0,0,15,0,TAU);u.fill();u.restore();
-  label('SI TU Y PASSES',CX,320,k,30);const m=Math.round(270*io(P(t,q-.1,1.5)));if(m>0)num(`${Math.floor(m/60)} H ${String(m%60).padStart(2,'0')}`,975,96,Y,t,q+1.4)})};
+  label('SI TU Y PASSES',CX,320,k,30);const m=Math.round(270*io(P(t,q-.1,1.15)));if(m>0)num(`${Math.floor(m/60)} H ${String(m%60).padStart(2,'0')}`,975,96,Y,t,q+1.05)})};
 S.grid=t=>{const s=LN['04'].s,sj=wt('04','soixante'),v=wt('04','sur'),oz=wt('04','onze');const m=io(P(t,v-.15,.7));
  stage(cur,t,{x:CX,z:.62},[{x:CX,a:.6}],()=>{floorGlow(CX,FL,200,.7);man(CX,FL,1,{ph:1,hd:1})},()=>{
   if(m<1){u.save();u.globalAlpha=1-m;u.translate(CX,700);u.scale(1-.25*m,1-.25*m);u.translate(-CX,-700);
@@ -137,7 +137,7 @@ S.two=t=>{const s=LN['13'].s,q=LN['14'].s,e=LN['14'].e,r=io(P(t,q-.1,1.3));
  ()=>{label('DANS',CX,365,eo(P(t,s-.1,.5)),32);num('1 AN',470,150,Y,t,wt('13','plus'),eo(P(t,s-.1,.5)));
   pill('LE MÊME',265,925,P(t,q+1.1,.4),28);pill('UN AUTRE TOI',800,640,P(t,q+1.4,.4),28)})};
 S.end=t=>{const s=LN['15'].s,sv=wt('15','suivante')-.2,f=LN['16'].s,ch=wt('16','choisis'),e=LN['16'].e;
- const nx=eo(P(t,sv,.7)),aw=io(P(t,f+.1,.8)),off=P(t,e+1.55,.12);
+ const nx=eo(P(t,sv,.7)),aw=io(P(t,f+.1,.8)),off=P(t,e+2.0,.12);
  stage(cur,t,{x:CX,z:mix(1,1.18,io(P(t,f,e+1-f)))},[{x:CX,a:1.05*(1-off)}],()=>{floorGlow(CX,FL,280,1);man(CX,FL,1.15,{ph:1-aw,hd:1-aw});glow(g,CX,FL-130,300,'rgba(255,226,58,.45)',aw*.8)},
  ()=>{const a=1-P(t,f-.1,.35);if(a>0){u.globalAlpha=a;label('FIN DE LA VIDÉO DANS',CX,400,eo(P(t,s,.4)),32);const T0=wt('15','trois');const n=t<T0+.9?3:t<T0+1.8?2:1;num(String(n),560,260,Y,t,n==3?T0:n==2?T0+.9:T0+1.8,eo(P(t,s,.4)));u.globalAlpha=1}
   // next video sliding in from the bottom, then rejected
@@ -149,7 +149,7 @@ const A=mk(W,H),B=mk(W,H);let cur;let CUTS;
 function setup(tl){TL=tl;for(const l of tl.lines)LN[l.id]=l;const at=i=>LN[i].s-.3;CUTS=[['intro',0],['clock',at('03')],['grid',at('04')],['feed',at('05')],['sand',at('07')],['life',at('08')],['hour',at('10')],['doors',at('12')],['two',at('13')],['end',at('15')]];
  CH=[];for(const l of tl.lines){let c=[],n=0;const fl=()=>{if(c.length)CH.push({s:c[0][1],w:c});c=[];n=0};for(const w of l.w){if(n+w[0].length>19)fl();c.push(w);n+=w[0].length+1;if(/[.,?!]$/.test(w[0])&&n>5)fl()}fl();}
  CH.forEach((c,i)=>{const l=tl.lines.find(l=>c.s>=l.s-.001&&c.s<=l.e);c.e=Math.min(CH[i+1]?.s??99,l.e+.35)})}
-let CH;const KEY=/^(onze|ans|soixante-huit|jours|pire|rien|vide|sans|toi|seule|heure|trois|cent|soixante-cinq|heures|troisième|choisis|quatre|demie|années|complètes)\W*$/i;
+let CH;const KEY=/^(onze|ans|soixante-huit|jours|pire|rien|vide|sans|toi|seule|heure|trois|cent|soixante-cinq|heures|troisième|choisis|quatre|demie|années|complètes|souviendras)\W*$/i;
 function caps(c,t){const h=CH.find(h=>t>=h.s-.04&&t<h.e);if(!h||(t>=LN['16'].s))return;const y=1455,sz=62;c.save();c.font=`800 ${sz}px M`;c.textBaseline='middle';c.textAlign='left';const sp=18,ws=h.w.map(w=>c.measureText(w[0]).width),tot=ws.reduce((a,b)=>a+b,0)+sp*(ws.length-1);const f=Math.min(1,900/tot);c.translate(CX,y);c.scale(f,f);let x=-tot/2;h.w.forEach((w,i)=>{const k=P(t,w[1]-.05,.12);c.globalAlpha=mix(.22,1,k);c.fillStyle=k>0&&KEY.test(w[0])?Y:'#fff';c.shadowColor='#000';c.shadowBlur=18;c.fillText(w[0],x,(1-k)*6);x+=ws[i]+sp});c.restore()}
 function frame(t){let i=CUTS.findLastIndex(c=>t>=c[1]);const D=.42;cur=A;S[CUTS[i][0]](t);const k=i?P(t,CUTS[i][1],D):1;
  out.globalAlpha=1;out.filter='none';out.globalCompositeOperation='source-over';
@@ -158,4 +158,4 @@ function frame(t){let i=CUTS.findLastIndex(c=>t>=c[1]);const D=.42;cur=A;S[CUTS[
  // bloom
  sm.globalCompositeOperation='copy';sm.filter='blur(7px) contrast(1.25)';sm.drawImage(out.canvas,0,0,270,480);out.save();out.globalCompositeOperation='lighter';out.globalAlpha=.42;out.imageSmoothingQuality='high';out.drawImage(sm.canvas,0,0,W,H);out.restore();
  const v=out.createRadialGradient(CX,900,600,CX,900,1250);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.6)');out.fillStyle=v;out.fillRect(0,0,W,H);
- const last=LN['16'].e+1.55;if(t<last)caps(out,t)}
+ const last=LN['16'].e+2.0;if(t<last)caps(out,t)}
