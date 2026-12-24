@@ -56,14 +56,14 @@ app.onError((e, c) => {
 
 // --- Site public -----------------------------------------------------------
 
-app.get('/', (c) => page(c, <Accueil inscrit={c.req.query('inscrit') === '1'} />))
+app.get('/', (c) => page(c, <Accueil site={c.env.ADRESSE_SITE} inscrit={c.req.query('inscrit') === '1'} />))
 
 app.post('/attente', async (c) => {
   const v = await lire(c)
   if (v.site_web) return c.redirect('/?inscrit=1#acces', 303)
   const email = (v.email ?? '').toLowerCase()
   if (!emailValide(email)) {
-    return page(c, <Accueil valeurs={v} erreurs={{ email: 'Cette adresse mail ne semble pas complète.' }} />, 400)
+    return page(c, <Accueil site={c.env.ADRESSE_SITE} valeurs={v} erreurs={{ email: 'Cette adresse mail ne semble pas complète.' }} />, 400)
   }
   await c.env.DB.prepare(
     'INSERT INTO liste_attente (email, metier, devis_par_mois, cree_le) VALUES (?, ?, ?, ?) ON CONFLICT (email) DO NOTHING',

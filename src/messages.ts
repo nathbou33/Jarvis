@@ -61,6 +61,8 @@ export function euros(centimes: number): string {
 type Contenu = Pick<Devis, 'client_nom' | 'objet' | 'montant_centimes' | 'envoye_le'>
 type Signataire = Pick<Compte, 'nom' | 'entreprise' | 'telephone'>
 
+export const signature = (c: Signataire): string => [c.nom, c.entreprise, c.telephone].filter(Boolean).join('\n')
+
 export function rediger(etape: Etape, devis: Contenu, compte: Signataire): { sujet: string; texte: string } {
   const valeurs: Record<string, string> = {
     client: devis.client_nom,
@@ -70,9 +72,8 @@ export function rediger(etape: Etape, devis: Contenu, compte: Signataire): { suj
     entreprise: compte.entreprise,
   }
   const remplir = (s: string) => s.replace(/\{(\w+)\}/g, (tout, cle: string) => valeurs[cle] ?? tout)
-  const signature = [compte.nom, compte.entreprise, compte.telephone].filter(Boolean).join('\n')
   return {
     sujet: remplir(etape.objet).replace(/\s+/g, ' ').trim(),
-    texte: `${remplir(etape.corps).trim()}\n${signature}`,
+    texte: `${remplir(etape.corps).trim()}\n${signature(compte)}`,
   }
 }

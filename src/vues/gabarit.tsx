@@ -18,6 +18,9 @@ export const Page = (p: {
   classe?: string
   script?: string
   indexer?: boolean
+  /** Vignette et adresse affichées quand on partage le lien. */
+  image?: string
+  adresse?: string
   children?: Child
 }) => (
   <html lang="fr">
@@ -27,6 +30,18 @@ export const Page = (p: {
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       {p.description && <meta name="description" content={p.description} />}
       {!p.indexer && <meta name="robots" content="noindex" />}
+      {p.image && (
+        <>
+          <meta property="og:type" content="website" />
+          <meta property="og:locale" content="fr_FR" />
+          <meta property="og:title" content={p.titre} />
+          <meta property="og:description" content={p.description} />
+          <meta property="og:url" content={p.adresse} />
+          <meta property="og:image" content={p.image} />
+          <meta name="twitter:card" content="summary_large_image" />
+          <link rel="canonical" href={p.adresse} />
+        </>
+      )}
       <meta name="theme-color" content="#1f3fa6" />
       <link rel="icon" href="/icones/icone.svg" type="image/svg+xml" />
       <link rel="apple-touch-icon" href="/icones/icone-180.png" />

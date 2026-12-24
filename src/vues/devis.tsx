@@ -1,6 +1,6 @@
 import type { Compte, Devis, Relance, Statut } from '../config'
 import { dateComplete, dateLongue, ecartEnJours } from '../dates'
-import { euros, rediger, sequenceDe } from '../messages'
+import { euros, rediger, sequenceDe, signature } from '../messages'
 import type { Champs, Erreurs } from '../saisie'
 import { Champ, PageAppli } from './gabarit'
 
@@ -123,6 +123,7 @@ export const FormulaireDevis = (p: {
   alerte?: string
 }) => {
   const titre = p.id ? 'Corriger le devis' : 'Ajouter un devis'
+  const premier = sequenceDe(p.compte)[0]!
   const v = p.valeurs
   const e = p.erreurs
   return (
@@ -132,6 +133,7 @@ export const FormulaireDevis = (p: {
       </a>
       <h1>{titre}</h1>
       {p.alerte && <p class="alerte" role="alert">{p.alerte}</p>}
+      <div class="saisie">
       <form method="post" action={p.id ? `/devis/${p.id}/modifier` : '/devis'} class="formulaire" novalidate>
         <Champ nom="client_nom" libelle="Client" aide="Comme vous l’écririez après « Bonjour »." placeholder="Mme Garnier" valeur={v.client_nom} erreur={e.client_nom} maxlength={80} autocomplete="off" required />
         <Champ nom="client_email" libelle="Son adresse mail" type="email" inputmode="email" valeur={v.client_email} erreur={e.client_email} autocomplete="off" autocapitalize="none" required />
@@ -146,6 +148,18 @@ export const FormulaireDevis = (p: {
         </div>
         <button class="bouton">{p.id ? 'Enregistrer' : 'Suivre ce devis'}</button>
       </form>
+      {!p.id && (
+        <aside class="direct" id="direct" data-objet={premier.objet} data-corps={premier.corps} hidden>
+          <h2>Le premier message</h2>
+          <div class="apercu">
+            <p class="sujet"></p>
+            <p class="texte"></p>
+          </div>
+          <p class="aide">Il s’écrit pendant que vous remplissez.</p>
+          <span hidden>{signature(p.compte)}</span>
+        </aside>
+      )}
+      </div>
     </PageAppli>
   )
 }
