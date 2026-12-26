@@ -120,6 +120,10 @@ struct HomeView: View {
                 .font(.caption).foregroundStyle(JarvisPalette.cyan.opacity(0.9))
                 Button("Préparer la séance") { preparing = next }
                 .buttonStyle(.neon)
+                Button { tab = .workout } label: {
+                    Label("Choisir mes muscles", systemImage: "wand.and.stars").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.neon(JarvisPalette.gold, filled: false))
             }
         } else {
             EmptyState(symbol: "list.bullet.rectangle", title: "Pas de programme", text: "Génère ton programme dans les réglages.")

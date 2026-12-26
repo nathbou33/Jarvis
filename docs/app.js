@@ -20,7 +20,7 @@ function fresh() {
   return {
     v: 1,
     profile: { name: '', target: 3, minutes: 60, legs: true, female: false, sound: true, voice: false, warmups: true },
-    weights: [], sessions: [], records: [], program: defaultProgram(), friends: [], notes: {},
+    weights: [], sessions: [], records: [], program: defaultProgram(), friends: [], notes: {}, parts: [],
     active: null, yanga: null, installHidden: false,
   };
 }
@@ -38,7 +38,8 @@ let view = S.active ? 'session' : 'home';
 let summary = null;
 let tip = '';
 let chartEx = null;
-let draft = { friends: [], tpl: null, minutes: null };
+const newDraft = friends => ({ friends, tpl: null, minutes: null, parts: [], variant: 0 });
+let draft = newDraft([]);
 
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); }
@@ -181,6 +182,84 @@ function fit(base, minutes, people) {
     if (total() > goal + 150) { options[0].sets -= 1; break; }
   }
   return { list, removed, minutes: Math.round(total() / 60) };
+}
+
+// ---------------------------------------------------------------- tailor-made session
+
+const PARTS = { chest: 'Pecs', back: 'Dos', shoulders: 'Épaules', biceps: 'Biceps', triceps: 'Triceps', legs: 'Jambes', glutes: 'Fessiers', abs: 'Abdos' };
+/** Order of the exercises in a session: the biggest muscles first, abs last. */
+const PART_ORDER = ['legs', 'chest', 'back', 'shoulders', 'glutes', 'biceps', 'triceps', 'abs'];
+/* Per part, most important exercise first: [interchangeable choices, sets, min reps, max reps, rest]. Same as the iPhone app. */
+const SLOTS = {
+  chest: [['bench chestPress dbBench smithBench', 4, 6, 8, 150], ['dbIncline inclineBench inclinePressMachine smithIncline', 3, 8, 10, 120],
+    ['cableFly pecDeck lowCableFly dbFly', 3, 12, 15, 75], ['inclinePressMachine smithIncline chestPress declinePressMachine dips', 3, 8, 10, 120],
+    ['pecDeck lowCableFly cableFly pushUp', 3, 12, 15, 75]],
+  back: [['latPulldown pullUp assistedPullUp', 4, 6, 10, 150], ['rowMachine chestSupportedRow seatedRow tBarRow barbellRow dbRow', 3, 8, 10, 120],
+    ['highRow closeGripPulldown seatedRow dbRow', 3, 8, 10, 120], ['straightArmPulldown pulloverMachine singleArmPulldown', 3, 12, 15, 75],
+    ['tBarRow barbellRow dbRow invertedRow', 3, 8, 10, 90]],
+  shoulders: [['dbShoulderPress shoulderPressMachine ohp smithOHP', 3, 8, 10, 120], ['lateralRaise cableLateral lateralMachine', 4, 12, 15, 60],
+    ['reversePecDeck facePull dbRearDelt cableRearDelt', 3, 12, 15, 60], ['shoulderPressMachine ohp smithOHP arnoldPress', 3, 8, 10, 120],
+    ['cableLateral lateralMachine frontRaise uprightRow', 3, 12, 15, 60]],
+  biceps: [['ezCurl barbellCurl bicepsMachine dbCurl', 3, 8, 10, 90], ['hammerCurl cableCurl dbCurl', 3, 10, 12, 75],
+    ['preacherCurl bayesianCurl concentrationCurl bicepsMachine', 3, 10, 12, 75], ['inclineCurl cableCurl dbCurl', 3, 10, 12, 75]],
+  triceps: [['tricepsMachine closeGripBench barPushdown', 3, 8, 12, 90], ['overheadCable dbOverhead skullCrusher tricepsExtensionMachine', 3, 10, 12, 75],
+    ['ropePushdown barPushdown tricepsExtensionMachine benchDips', 3, 10, 12, 75], ['closeGripBench skullCrusher kickback', 3, 8, 10, 90]],
+  legs: [['squat hackSquat legPress smithSquat seatedLegPress gobletSquat', 4, 6, 8, 180], ['rdl dbRdl lyingLegCurl legCurl', 3, 8, 10, 120],
+    ['legPress seatedLegPress hackSquat bulgarian lunges', 3, 10, 12, 120], ['legCurl lyingLegCurl', 3, 10, 12, 75],
+    ['calfRaise seatedCalf legPressCalf smithCalf', 4, 12, 15, 60], ['legExtension lunges gobletSquat', 3, 12, 15, 75]],
+  glutes: [['hipThrust barbellHipThrust trapBarDeadlift', 3, 8, 12, 120], ['bulgarian lunges gluteKickback', 3, 10, 12, 90],
+    ['hipAbduction cableKickback gluteKickback', 3, 12, 15, 60], ['gluteKickback cableKickback kettlebellSwing', 3, 12, 15, 60]],
+  abs: [['abCrunch cableCrunch declineCrunch crunch', 3, 12, 15, 45], ['kneeRaise hangingLegRaise crunch', 3, 12, 15, 45],
+    ['plank sidePlank', 3, 30, 60, 45], ['rotaryTorso woodchop pallofPress russianTwist', 3, 12, 15, 45]],
+};
+
+const partList = parts => Object.keys(PARTS).filter(p => parts.includes(p)).map(p => PARTS[p]);
+const partsName = parts => (parts.length > 3 ? 'Sur mesure' : partList(parts).join(' · '));
+
+/** Every part gets its main exercise, then the parts take turns until the time is full. */
+function buildParts(parts, minutes, people, variant) {
+  const order = PART_ORDER.filter(p => parts.includes(p));
+  const limit = minutes * 60 + 150, picked = order.map(() => []), used = new Set();
+  const rounds = Math.max(0, ...order.map(p => SLOTS[p].length));
+  for (let round = 0; round < rounds; round++) {
+    order.forEach((part, i) => {
+      const slot = SLOTS[part][round];
+      if (!slot) return;
+      const pool = slot[0].split(' ').filter(id => EX[id]);
+      const id = pool.map((_, k) => pool[(variant + k) % pool.length]).find(x => !used.has(x));
+      if (!id) return;
+      const e = { ex: id, sets: slot[1], min: slot[2], max: slot[3], rest: slot[4] };
+      // The first exercise of a part is always kept, the others only if there is time.
+      if (picked[i].length) {
+        const trial = picked.map((list, k) => (k === i ? [...list, e] : list)).flat();
+        if (trial.length > 9 || seconds(trial, people) > limit) return;
+      }
+      used.add(id);
+      picked[i].push(e);
+    });
+    // Every part has its exercise: shorten the sets before anything has to be dropped.
+    if (round === 0) {
+      while (seconds(picked.flat(), people) > limit) {
+        const longest = picked.map(list => list[0]).filter(e => e && e.sets > 2).sort((a, b) => b.sets - a.sets)[0];
+        if (!longest) break;
+        longest.sets -= 1;
+      }
+    }
+  }
+  return picked.flat();
+}
+
+/** The session being prepared: from the muscles picked, else from the program. */
+function planned() {
+  const minutes = draft.minutes || S.profile.minutes, people = draft.friends.length + 1;
+  const custom = draft.parts.length > 0, tpl = custom ? null : draft.tpl || nextTpl();
+  const base = custom ? buildParts(draft.parts, minutes, people, draft.variant) : S.program[tpl];
+  return {
+    tpl, minutes, custom,
+    name: custom ? partsName(draft.parts) : dayInfo(tpl).name,
+    opt: custom ? false : dayInfo(tpl).opt,
+    plan: fit(base, minutes, people),
+  };
 }
 
 // ---------------------------------------------------------------- weeks
@@ -374,12 +453,11 @@ function makeExercise(p, people, warmups) {
 
 function startWorkout() {
   unlockAudio();
-  const tpl = draft.tpl || nextTpl(), info = dayInfo(tpl);
+  const { tpl, name, opt, plan } = planned();
   const people = [{ id: 'me', name: S.profile.name || 'Moi', me: true, c: 0 },
     ...draft.friends.map((name, i) => ({ id: 'f' + i, name, me: false, c: (i % 3) + 1 }))];
-  const plan = fit(S.program[tpl], draft.minutes || S.profile.minutes, people.length);
   S.active = {
-    tpl, name: info.name, opt: info.opt, start: Date.now(), people, rests: {}, focus: null,
+    tpl, name, opt, start: Date.now(), people, rests: {}, focus: null,
     ex: plan.list.map((p, i) => makeExercise(p, people, warmupCount(i, plan.list))),
   };
   tip = '';
@@ -509,6 +587,7 @@ function finishWorkout() {
   const session = { id: uid(), date: a.start, end: Date.now(), tpl: a.tpl, name: a.name, opt: a.opt, entries, crew };
   S.sessions.push(session);
   S.active = null;
+  draft = newDraft(draft.friends);
   save();
 
   const now = computeRank(S.sessions, S.records);
@@ -595,7 +674,8 @@ function home() {
         <button class="success big" data-act="tab" data-id="session">Reprendre la séance</button></div>`
       : `<div class="card"><div class="label">Prochaine séance</div><h3>${esc(info.name)}</h3><p class="muted">${esc(info.sub)}</p>
         <p class="muted small">${S.program[tpl].slice(0, 4).map(p => esc(exName(p.ex))).join(' · ')} …</p>
-        <button class="primary big" data-act="prepare" data-id="${tpl}">Préparer la séance</button></div>`}
+        <button class="primary big" data-act="prepare" data-id="${tpl}">Préparer la séance</button>
+        <button class="big choose" data-act="custom">🎯 Choisir mes muscles</button></div>`}
     <button class="card" style="flex-direction:row;align-items:center;justify-content:flex-start;text-align:left;width:100%" data-act="tab" data-id="rank">
       ${shield(rank.tier, 48)}
       <span class="grow"><span class="label" style="display:block">Rang de force${rank.tier !== null ? ' · ' + TIERS[rank.tier][0] : ''}</span>
@@ -608,19 +688,24 @@ function home() {
 
 function prepare() {
   if (S.active) return session();
-  const tpl = draft.tpl || nextTpl(), minutes = draft.minutes || S.profile.minutes;
-  const plan = fit(S.program[tpl], minutes, draft.friends.length + 1);
+  const { tpl, minutes, custom, name, plan } = planned();
   const end = new Date(Date.now() + plan.minutes * 60000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const chips = (list, on, act) => `<div class="row wrap">${list.map(([v, label]) =>
     `<button class="chip ${v === on ? 'on' : ''}" data-act="${act}" data-id="${esc(v)}">${esc(label)}</button>`).join('')}</div>`;
   const known = [...new Set([...S.friends, ...draft.friends])];
   return `<h1>Préparer</h1>
-    <h2>Séance</h2>${chips(TPL.filter(t => S.profile.legs || t !== 'J').map(t => [t, dayInfo(t).name]), tpl, 'pick-tpl')}
-    <p class="muted">${esc(dayInfo(tpl).sub)}</p>
+    <h2>Muscles à travailler</h2>
+    <p class="muted small">Touche les muscles : Titan choisit les exercices.</p>
+    <div class="parts">${Object.entries(PARTS).map(([id, label]) =>
+      `<button class="chip ${draft.parts.includes(id) ? 'on' : ''}" data-act="part" data-id="${id}" aria-pressed="${draft.parts.includes(id)}">${label}</button>`).join('')}</div>
+    <h2>Ou une séance du programme</h2>${chips(TPL.filter(t => S.profile.legs || t !== 'J').map(t => [t, dayInfo(t).name]), tpl, 'pick-tpl')}
+    ${custom ? '' : `<p class="muted">${esc(dayInfo(tpl).sub)}</p>`}
     <h2>Temps disponible</h2>${chips([30, 45, 60, 75, 90, 120].map(m => [String(m), m + ' min']), String(minutes), 'pick-min')}
     <h2>Avec des amis (sur ton téléphone)</h2>
     <div class="row wrap">${known.map(n => `<button class="chip ${draft.friends.includes(n) ? 'on' : ''}" data-act="friend" data-id="${esc(n)}">${esc(n)}</button>`).join('')}
       <button class="chip" data-act="add-friend">+ Ami</button></div>
+    <h2>${custom ? 'Ta séance · ' + esc(name) : esc(name)}</h2>
+    ${custom ? '<button data-act="variant">↻ Autre proposition d\'exercices</button>' : ''}
     <div class="card">
       <div class="row between"><div class="label">${plan.list.length} exercices</div><div class="muted small">≈ ${plan.minutes} min · fini vers ${end}</div></div>
       ${plan.list.map(p => `<div class="row between"><span class="grow">${esc(exName(p.ex))}</span><span class="muted num">${p.sets} × ${p.min}-${p.max}</span></div>`).join('')}
@@ -916,8 +1001,18 @@ function importCSV(text) {
 
 const actions = {
   tab: el => go(el.dataset.id === 'session' && !S.active ? 'prepare' : el.dataset.id),
-  prepare: el => { draft.tpl = el.dataset.id; go('prepare'); },
-  'pick-tpl': el => { draft.tpl = el.dataset.id; render(); },
+  prepare: el => { draft.tpl = el.dataset.id; draft.parts = []; go('prepare'); },
+  custom: () => { draft.parts = [...(S.parts || [])]; go('prepare'); },
+  part: el => {
+    const id = el.dataset.id;
+    draft.parts = draft.parts.includes(id) ? draft.parts.filter(x => x !== id) : [...draft.parts, id];
+    draft.variant = 0;
+    S.parts = draft.parts;
+    save();
+    render();
+  },
+  variant: () => { draft.variant += 1; render(); },
+  'pick-tpl': el => { draft.tpl = el.dataset.id; draft.parts = []; render(); },
   'pick-min': el => { draft.minutes = Number(el.dataset.id); S.profile.minutes = draft.minutes; save(); render(); },
   friend: el => {
     const n = el.dataset.id;
@@ -1050,7 +1145,7 @@ const actions = {
   reset: () => {
     if (!confirm('Effacer toutes tes séances, records et réglages ? C\'est définitif.')) return;
     S = fresh();
-    draft = { friends: [], tpl: null, minutes: null };
+    draft = newDraft([]);
     save();
     go('home');
   },

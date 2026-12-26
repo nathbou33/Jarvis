@@ -4,6 +4,7 @@ import SwiftData
 struct ProgramView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \WorkoutTemplate.order) private var templates: [WorkoutTemplate]
+    @State private var building = false
 
     var body: some View {
         List {
@@ -36,20 +37,28 @@ struct ProgramView: View {
                 Text("Les séances non optionnelles tournent dans l'ordre (A → B → C). Glisse pour supprimer, « Modifier » pour réordonner.")
             }
             Section {
-                Button { addTemplate() } label: { Label("Nouvelle séance", systemImage: "plus") }
+                Button { building = true } label: { Label("Nouvelle séance : je choisis les muscles", systemImage: "wand.and.stars") }
+                Button { addTemplate() } label: { Label("Séance vide (exercices à la main)", systemImage: "plus") }
             }
         }
         .scrollContentBackground(.hidden)
         .background(JarvisBackground())
         .navigationTitle("Programme")
         .toolbar { EditButton() }
+        .sheet(isPresented: $building) { NewSessionSheet(name: nextName, order: nextOrder) }
     }
 
-    private func addTemplate() {
+    private var nextName: String {
         let letters = ["A", "B", "C", "D", "E", "F", "G"]
         let main = templates.filter { !$0.isOptional }.count
-        let t = WorkoutTemplate(name: "Séance \(main < letters.count ? letters[main] : String(main + 1))", subtitle: "Personnalisée",
-                                symbol: "star.fill", order: (templates.map(\.order).max() ?? -1) + 1, isOptional: false, exercises: [])
+        return "Séance \(main < letters.count ? letters[main] : String(main + 1))"
+    }
+
+    private var nextOrder: Int { (templates.map(\.order).max() ?? -1) + 1 }
+
+    private func addTemplate() {
+        let t = WorkoutTemplate(name: nextName, subtitle: "Personnalisée",
+                                symbol: "star.fill", order: nextOrder, isOptional: false, exercises: [])
         context.insert(t)
         try? context.save()
     }

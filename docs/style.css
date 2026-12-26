@@ -151,6 +151,9 @@ label.switch input { width: 24px; height: 24px; min-height: 24px; accent-color: 
 .shield b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(0, 0, 0, .75); font-family: ui-rounded, -apple-system, sans-serif; }
 .bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 3px; background: var(--cyan); }
+.parts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.parts button { padding: 0 4px; min-height: 46px; }
+button.choose { color: var(--gold); border-color: rgba(255, 194, 71, .55); }
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .week div { text-align: center; font-size: 11px; color: var(--muted); }
 .week i { display: block; height: 28px; border-radius: 9px; background: rgba(255, 255, 255, .07); margin-bottom: 4px; }

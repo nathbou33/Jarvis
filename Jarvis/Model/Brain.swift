@@ -263,11 +263,13 @@ enum Brain {
         return n
     }
 
-    /// Next main workout in rotation A → B → C.
+    /// Next main workout in rotation A → B → C. Tailor-made sessions don't move the rotation.
     static func nextTemplate(_ templates: [WorkoutTemplate], sessions: [WorkoutSession]) -> WorkoutTemplate? {
         let main = templates.filter { !$0.isOptional }.sorted { $0.order < $1.order }
         guard !main.isEmpty else { return templates.first }
-        guard let last = sessions.filter({ !$0.isOptional }).max(by: { $0.date < $1.date }),
+        let ids = Set(main.map(\.id))
+        let inRotation = sessions.filter { s in !s.isOptional && s.templateID.map { ids.contains($0) } == true }
+        guard let last = inRotation.max(by: { $0.date < $1.date }),
               let i = main.firstIndex(where: { $0.id == last.templateID }) else { return main.first }
         return main[(i + 1) % main.count]
     }

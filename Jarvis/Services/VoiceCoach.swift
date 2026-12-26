@@ -7,6 +7,8 @@ enum Prefs {
     static let warmupsKey = "jarvis.warmups"
     static let minutesKey = "jarvis.sessionMinutes"
     static let absKey = "jarvis.absFinisher"
+    /// Body parts picked last time for a tailor-made session ("chest,biceps").
+    static let partsKey = "jarvis.bodyParts"
     /// 7-7-7-7 method: "off", "lastIsolation" (last set of isolation exercises) or "lastAll" (last set of every exercise).
     static let sevensKey = "jarvis.sevens"
     static let planModeKey = "jarvis.planMode"

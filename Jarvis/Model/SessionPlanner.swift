@@ -56,7 +56,7 @@ enum SessionPlanner {
     }
 
     static func fit(_ base: [PlannedExercise], minutes target: Int, equipment: Set<Equipment>,
-                    priorities: [MuscleGroup], warmups: Bool, people: Int = 1) -> Plan {
+                    priorities: [MuscleGroup], warmups: Bool, people: Int = 1, addExercises: Bool = true) -> Plan {
         var list = base
         let goal = Double(target) * 60
         let tolerance: Double = 150
@@ -97,8 +97,8 @@ enum SessionPlanner {
 
         // ---- Too short ----
         if total(list) < goal - tolerance {
-            for extra in extras(for: list, removed: Set(base.map(\.exerciseID)).subtracting(list.map(\.exerciseID)),
-                                equipment: equipment, priorities: prio) {
+            for extra in addExercises ? extras(for: list, removed: Set(base.map(\.exerciseID)).subtracting(list.map(\.exerciseID)),
+                                               equipment: equipment, priorities: prio) : [] {
                 guard total(list) < goal - tolerance else { break }
                 let trial = list + [extra]
                 if total(trial) <= goal + tolerance {
@@ -114,7 +114,7 @@ enum SessionPlanner {
                 guard let i = options.max(by: { growth(list[$0], prio) < growth(list[$1], prio) }) else { break }
                 list[i].sets += 1
                 if total(list) > goal + tolerance { list[i].sets -= 1; break }
-                if !plan.notes.contains("Séries en plus sur tes priorités.") { plan.notes.append("Séries en plus sur tes priorités.") }
+                if !plan.notes.contains("Séries en plus pour remplir le temps.") { plan.notes.append("Séries en plus pour remplir le temps.") }
             }
         }
         plan.exercises = list

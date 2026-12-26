@@ -1,5 +1,5 @@
 // Offline copy of the app: the network first (so updates arrive), the copy when there is no network.
-const CACHE = 'titan-v1';
+const CACHE = 'titan-v2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'data.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 

@@ -20,9 +20,46 @@ enum CrewMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// What is being prepared: a session of the program, or one built from the body parts picked.
+struct WorkoutSource: Identifiable {
+    let id: String
+    let templateID: UUID?
+    let name: String
+    let subtitle: String
+    let symbol: String
+    let isOptional: Bool
+    let exercises: [PlannedExercise]
+    /// Empty for a session of the program; else the exercises are chosen from these.
+    let parts: Set<BodyPart>
+
+    init(_ t: WorkoutTemplate) {
+        id = t.id.uuidString
+        templateID = t.id
+        name = t.name
+        subtitle = t.subtitle
+        symbol = t.symbol
+        isOptional = t.isOptional
+        exercises = t.exercises
+        parts = []
+    }
+
+    init(parts: Set<BodyPart>) {
+        id = BodyPart.raw(parts)
+        templateID = nil
+        name = MuscleSession.name(parts)
+        subtitle = MuscleSession.subtitle(parts)
+        symbol = "wand.and.stars"
+        isOptional = false
+        exercises = []
+        self.parts = parts
+    }
+}
+
 /// Before a workout: how long, with whom. Jarvis fits the exercises to the time, rests included.
 struct PrepareWorkoutView: View {
-    let template: WorkoutTemplate
+    let source: WorkoutSource
+    /// Raised by "Autre proposition": other exercises for the same muscles.
+    @State private var variant = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(WorkoutEngine.self) private var engine
     @Query private var profiles: [Profile]
@@ -74,8 +111,10 @@ struct PrepareWorkoutView: View {
         return max(15, Int(endBy.timeIntervalSince(from) / 60))
     }
 
-    init(template: WorkoutTemplate) {
-        self.template = template
+    init(template: WorkoutTemplate) { self.init(source: WorkoutSource(template)) }
+
+    init(source: WorkoutSource) {
+        self.source = source
         let d = UserDefaults.standard
         let placement = CardioPlacement(rawValue: d.string(forKey: Prefs.cardioPlacementKey) ?? "") ?? .end
         _cardioOn = State(initialValue: CardioMode(rawValue: d.string(forKey: Prefs.cardioModeKey) ?? "") == .inSession)
@@ -95,7 +134,7 @@ struct PrepareWorkoutView: View {
 
     private var people: Int { mode == .samePhone ? 1 + selectedFriends.count : 1 }
 
-    private var hasCore: Bool { template.exercises.contains { $0.def?.muscle.isCore == true } }
+    private var hasCore: Bool { source.exercises.contains { $0.def?.muscle.isCore == true } }
 
     private var cardioMachines: [Equipment] { CardioLibrary.machines.filter { equipment.contains($0) } }
 
@@ -107,13 +146,17 @@ struct PrepareWorkoutView: View {
     }
 
     private var plan: SessionPlanner.Plan {
-        var base = template.exercises
-        if abs && !hasCore {
+        let strengthMinutes = max(10, effectiveMinutes - (cardioOn ? cardioMinutes : 0))
+        var base = source.exercises
+        if !source.parts.isEmpty {
+            base = MuscleSession.build(source.parts, minutes: strengthMinutes, equipment: equipment,
+                                       warmups: warmups, people: people, variant: variant)
+        } else if abs && !hasCore {
             base += SessionPlanner.core(equipment: equipment, excluding: Set(base.map(\.exerciseID)))
         }
-        let strengthMinutes = max(10, effectiveMinutes - (cardioOn ? cardioMinutes : 0))
         var p = SessionPlanner.fit(base, minutes: strengthMinutes, equipment: equipment,
-                                   priorities: profiles.first?.priorityGroups ?? [], warmups: warmups, people: people)
+                                   priorities: profiles.first?.priorityGroups ?? [], warmups: warmups, people: people,
+                                   addExercises: source.parts.isEmpty)
         if cardioOn { p.minutes += cardioMinutes }
         return p
     }
@@ -148,12 +191,12 @@ struct PrepareWorkoutView: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            Image(systemName: template.symbol).font(.title).foregroundStyle(JarvisPalette.cyan).glow()
+            Image(systemName: source.symbol).font(.title).foregroundStyle(JarvisPalette.cyan).glow()
                 .frame(width: 56, height: 56)
                 .background(Circle().fill(JarvisPalette.cyan.opacity(0.1)))
             VStack(alignment: .leading, spacing: 3) {
-                Text(template.name).hud(26, .heavy).foregroundStyle(.white)
-                Text(template.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                Text(source.name).hud(26, .heavy).foregroundStyle(.white)
+                Text(source.subtitle).font(.subheadline).foregroundStyle(.secondary)
             }
         }
     }
@@ -167,7 +210,7 @@ struct PrepareWorkoutView: View {
             .pickerStyle(.segmented)
             if isDeadline { deadlinePicker } else { minutesPicker }
             Toggle("Séries d'échauffement auto", isOn: $warmups).tint(JarvisPalette.cyan).font(.subheadline)
-            if !hasCore {
+            if !hasCore && source.parts.isEmpty {
                 Toggle("Abdos en fin de séance", isOn: $abs).tint(JarvisPalette.cyan).font(.subheadline)
             }
         }
@@ -356,7 +399,13 @@ struct PrepareWorkoutView: View {
     private var planList: some View {
         let p = plan
         return VStack(alignment: .leading, spacing: 10) {
-            SectionTitle(title: "Programme ajusté", trailing: "≈ \(p.minutes) min")
+            SectionTitle(title: source.parts.isEmpty ? "Programme ajusté" : "Ta séance", trailing: "≈ \(p.minutes) min")
+            if !source.parts.isEmpty {
+                Button { variant += 1; Haptic.tap() } label: {
+                    Label("Autre proposition d'exercices", systemImage: "arrow.triangle.2.circlepath").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.neon(JarvisPalette.gold, filled: false))
+            }
             if !p.removed.isEmpty {
                 Label("Retiré pour tenir \(effectiveMinutes) min : \(p.removed.joined(separator: ", "))", systemImage: "minus.circle")
                     .font(.caption).foregroundStyle(JarvisPalette.gold)
@@ -418,13 +467,13 @@ struct PrepareWorkoutView: View {
     private func invite(_ peer: String) {
         let p = plan
         inviting = peer
-        link.invite(peer, plan: CrewPlan(hostName: profiles.first?.name ?? "Ton ami", workoutName: template.name,
-                                         isOptional: template.isOptional, exercises: p.exercises, targetMinutes: effectiveMinutes))
+        link.invite(peer, plan: CrewPlan(hostName: profiles.first?.name ?? "Ton ami", workoutName: source.name,
+                                         isOptional: source.isOptional, exercises: p.exercises, targetMinutes: effectiveMinutes))
     }
 
     private func launch(remote: [String]) {
         let chosen = mode == .samePhone ? friends.filter { selectedFriends.contains($0.id) } : []
-        engine.start(name: template.name, templateID: template.id, isOptional: template.isOptional, plan: plan.exercises,
+        engine.start(name: source.name, templateID: source.templateID, isOptional: source.isOptional, plan: plan.exercises,
                      targetMinutes: effectiveMinutes, friends: chosen, sessions: sessions, records: records, profile: profiles.first,
                      remotePartners: remote, cardio: cardioBlock.map { [$0] } ?? [], deadline: isDeadline ? endBy : nil)
         if isDeadline {

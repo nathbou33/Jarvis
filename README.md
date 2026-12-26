@@ -14,9 +14,13 @@ Le dossier `docs/` contient Titan en site web : rien à installer depuis un Mac 
 1. Ouvre https://nathbou33.github.io/Jarvis/ dans **Safari** sur l'iPhone.
 2. Touche **Partager** › **Sur l'écran d'accueil**, puis ouvre Titan avec la nouvelle icône (fais-le avant d'enregistrer des séances).
 
-Elle reprend le programme, les charges automatiques, les chronos de repos (un par personne), le rang de force, les records, les progrès et la Yanga, et marche sans réseau après la première ouverture. Les données restent dans le téléphone (Réglages › Sauvegarder mes données). Pour récupérer les séances de l'app iPhone : Réglages de l'app › Exporter mes séances (CSV), puis Réglages du site › Importer.
+Elle reprend le programme, la séance sur mesure (tu touches les muscles, elle choisit les exercices), les charges automatiques, les chronos de repos (un par personne), le rang de force, les records, les progrès et la Yanga, et marche sans réseau après la première ouverture. Les données restent dans le téléphone (Réglages › Sauvegarder mes données). Pour récupérer les séances de l'app iPhone : Réglages de l'app › Exporter mes séances (CSV), puis Réglages du site › Importer.
 
 Ce qu'un site ne peut pas faire sur iPhone : Apple Watch, écran verrouillé, widgets, sonnerie quand le téléphone est verrouillé, deux iPhone reliés, détection d'arrivée à la salle.
+
+## Séance sur mesure
+
+Onglet **Séance** : touche les parties du corps (Pecs, Dos, Épaules, Biceps, Triceps, Jambes, Fessiers, Abdos), puis **Voir ma séance**. Titan choisit les exercices avec les machines de ta salle et les ajuste au temps dont tu disposes ; **Autre proposition** en choisit d'autres. La même chose existe pour ajouter une séance au programme : Programme › **Nouvelle séance : je choisis les muscles**.
 
 ## Ce que fait l'app
 

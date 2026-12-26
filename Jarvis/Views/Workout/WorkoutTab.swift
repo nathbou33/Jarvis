@@ -26,7 +26,8 @@ struct WorkoutTab: View {
 struct WorkoutPicker: View {
     @Query(sort: \WorkoutTemplate.order) private var templates: [WorkoutTemplate]
     @Query(sort: \WorkoutSession.date, order: .reverse) private var sessions: [WorkoutSession]
-    @State private var preparing: WorkoutTemplate?
+    @State private var preparing: WorkoutSource?
+    @AppStorage(Prefs.partsKey) private var partsRaw = ""
     @State private var joining = false
     @State private var cardio = false
     @AppStorage(Prefs.cardioModeKey) private var cardioMode = CardioMode.off.rawValue
@@ -35,13 +36,15 @@ struct WorkoutPicker: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Quelle séance ?").hud(30, .heavy).foregroundStyle(.white)
+                tailorMade
+                SectionTitle(title: "Mon programme")
                 Text("Tu choisis la durée à l'étape suivante : Titan ajuste les exercices, les séries et les repos pour tenir pile dans le temps.")
                     .font(.subheadline).foregroundStyle(.secondary)
                 let next = Brain.nextTemplate(templates, sessions: sessions)
                 ForEach(templates) { t in
                     let last = sessions.first { $0.templateID == t.id }
                     Button {
-                        preparing = t
+                        preparing = WorkoutSource(t)
                     } label: {
                         HStack(spacing: 14) {
                             Image(systemName: t.symbol)
@@ -102,9 +105,26 @@ struct WorkoutPicker: View {
             }
             .padding(20)
         }
-        .sheet(item: $preparing) { t in PrepareWorkoutView(template: t) }
+        .sheet(item: $preparing) { PrepareWorkoutView(source: $0) }
         .sheet(isPresented: $joining) { CrewJoinView() }
         .sheet(isPresented: $cardio) { CardioSessionSheet() }
+    }
+
+    /// Pick the muscles, Titan picks the exercises.
+    private var tailorMade: some View {
+        let parts = BodyPart.saved(partsRaw)
+        return Card(tint: JarvisPalette.gold) {
+            HUDLabel("Séance sur mesure", color: JarvisPalette.gold)
+            Text("Touche les muscles à travailler : Titan choisit les exercices.")
+                .font(.caption).foregroundStyle(.secondary)
+            BodyPartChips(selection: Binding(get: { parts }, set: { partsRaw = BodyPart.raw($0) }))
+            Button { preparing = WorkoutSource(parts: parts) } label: {
+                Label("Voir ma séance", systemImage: "wand.and.stars").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.neon(JarvisPalette.gold))
+            .disabled(parts.isEmpty)
+            .opacity(parts.isEmpty ? 0.4 : 1)
+        }
     }
 
     private func tag(_ s: String, _ c: Color) -> some View {
