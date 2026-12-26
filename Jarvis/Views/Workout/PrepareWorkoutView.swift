@@ -75,6 +75,7 @@ struct PrepareWorkoutView: View {
     @State private var arrival = GymArrival.recentArrival ?? Date()
     @State private var leaveAt = PrepareWorkoutView.defaultLeaveAt()
     @AppStorage(Prefs.warmupsKey) private var warmups = true
+    @AppStorage(Prefs.countKey) private var exerciseCount = 0
     @State private var mode: CrewMode = .solo
     @State private var selectedFriends: Set<UUID> = []
     @State private var showFriends = false
@@ -147,16 +148,21 @@ struct PrepareWorkoutView: View {
 
     private var plan: SessionPlanner.Plan {
         let strengthMinutes = max(10, effectiveMinutes - (cardioOn ? cardioMinutes : 0))
+        let count = exerciseCount > 0 ? exerciseCount : nil
         var base = source.exercises
         if !source.parts.isEmpty {
             base = MuscleSession.build(source.parts, minutes: strengthMinutes, equipment: equipment,
-                                       warmups: warmups, people: people, variant: variant)
+                                       warmups: warmups, people: people, variant: variant, count: count)
         } else if abs && !hasCore {
             base += SessionPlanner.core(equipment: equipment, excluding: Set(base.map(\.exerciseID)))
         }
         var p = SessionPlanner.fit(base, minutes: strengthMinutes, equipment: equipment,
                                    priorities: profiles.first?.priorityGroups ?? [], warmups: warmups, people: people,
-                                   addExercises: source.parts.isEmpty)
+                                   addExercises: source.parts.isEmpty, count: count)
+        if !source.parts.isEmpty {
+            let missing = MuscleSession.missing(source.parts, in: p.exercises)
+            if !missing.isEmpty { p.notes.append("Pas de place pour : \(missing.map(\.label).joined(separator: ", ")).") }
+        }
         if cardioOn { p.minutes += cardioMinutes }
         return p
     }
@@ -209,6 +215,7 @@ struct PrepareWorkoutView: View {
             }
             .pickerStyle(.segmented)
             if isDeadline { deadlinePicker } else { minutesPicker }
+            ExerciseCountPicker(count: $exerciseCount)
             Toggle("Séries d'échauffement auto", isOn: $warmups).tint(JarvisPalette.cyan).font(.subheadline)
             if !hasCore && source.parts.isEmpty {
                 Toggle("Abdos en fin de séance", isOn: $abs).tint(JarvisPalette.cyan).font(.subheadline)
@@ -407,7 +414,8 @@ struct PrepareWorkoutView: View {
                 .buttonStyle(.neon(JarvisPalette.gold, filled: false))
             }
             if !p.removed.isEmpty {
-                Label("Retiré pour tenir \(effectiveMinutes) min : \(p.removed.joined(separator: ", "))", systemImage: "minus.circle")
+                let why = exerciseCount > 0 ? "faire \(exerciseCount) exercices" : "tenir \(effectiveMinutes) min"
+                Label("Retiré pour \(why) : \(p.removed.joined(separator: ", "))", systemImage: "minus.circle")
                     .font(.caption).foregroundStyle(JarvisPalette.gold)
             }
             if let c = cardioBlock {
@@ -441,15 +449,23 @@ struct PrepareWorkoutView: View {
         }
     }
 
+    /// With a chosen number of exercises the session can be longer than asked: say when it really ends.
+    private var startTitle: String {
+        let minutes = plan.minutes
+        if isDeadline && minutes <= effectiveMinutes + 5 {
+            return "Lancer · fini avant \(endBy.formatted(date: .omitted, time: .shortened))"
+        }
+        let end = Date().addingTimeInterval(Double(minutes) * 60)
+        return "Lancer · fin vers \(end.formatted(date: .omitted, time: .shortened))"
+    }
+
     private var startBar: some View {
         VStack(spacing: 6) {
             if mode != .twoPhones {
                 Button {
                     launch(remote: [])
                 } label: {
-                    Label(isDeadline ? "Lancer · fini avant \(endBy.formatted(date: .omitted, time: .shortened))"
-                                     : "Lancer · fin vers \(Date().addingTimeInterval(Double(plan.minutes) * 60).formatted(date: .omitted, time: .shortened))",
-                          systemImage: "play.fill")
+                    Label(startTitle, systemImage: "play.fill")
                 }
                 .buttonStyle(.neon)
                 .disabled(mode == .samePhone && selectedFriends.isEmpty)

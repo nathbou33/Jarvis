@@ -19,7 +19,7 @@ function defaultProgram() {
 function fresh() {
   return {
     v: 1,
-    profile: { name: '', target: 3, minutes: 60, legs: true, female: false, sound: true, voice: false, warmups: true },
+    profile: { name: '', target: 3, minutes: 60, legs: true, female: false, sound: true, voice: false, warmups: true, count: 0 },
     weights: [], sessions: [], records: [], program: defaultProgram(), friends: [], notes: {}, parts: [],
     active: null, yanga: null, installHidden: false,
   };
@@ -151,17 +151,57 @@ function seconds(list, people) {
 
 const PRIORITY = new Set(['chest', 'back', 'shoulders', 'biceps', 'triceps']);
 
-/** Fits the session into the time chosen: fewer exercises, then sets, then rests; or more sets. */
-function fit(base, minutes, people) {
-  const list = base.map(p => ({ ...p })), goal = minutes * 60, total = () => seconds(list, people);
-  const removed = [];
-  const importance = i => {
-    const d = EX[list[i].ex];
-    return (d?.c ? 10 : 0) + (PRIORITY.has(d?.m) ? 4 : 0) + (list.filter(p => EX[p.ex]?.m === d?.m).length === 1 ? 5 : 0) + (list.length - i) * 0.5;
-  };
-  while (total() > goal + 150 && list.length > 2) {
-    let worst = 1;
-    for (let i = 2; i < list.length; i++) if (importance(i) < importance(worst)) worst = i;
+/** The higher, the more an exercise must stay. */
+function importance(list, i) {
+  const d = EX[list[i].ex];
+  return (d?.c ? 10 : 0) + (PRIORITY.has(d?.m) ? 4 : 0) + (list.filter(p => EX[p.ex]?.m === d?.m).length === 1 ? 5 : 0) + (list.length - i) * 0.5;
+}
+
+/** Index of the exercise to remove first (never the first one). */
+function leastImportant(list) {
+  let worst = 1;
+  for (let i = 2; i < list.length; i++) if (importance(list, i) < importance(list, worst)) worst = i;
+  return worst;
+}
+
+const standard = d => (d.t ? { ex: d.id, sets: 3, min: 30, max: 60, rest: 45 }
+  : { ex: d.id, sets: 3, min: d.c ? 8 : 10, max: d.c ? 10 : 15, rest: d.c ? 120 : 75 });
+
+/** Another exercise for the muscle of the session that has the fewest. */
+function extraFor(list) {
+  const used = new Set(list.map(p => p.ex)), n = {};
+  list.forEach(p => { const m = EX[p.ex]?.m; if (m) n[m] = (n[m] || 0) + 1; });
+  for (const m of Object.keys(n).sort((a, b) => (PRIORITY.has(b) ? 1 : 0) - (PRIORITY.has(a) ? 1 : 0) || n[a] - n[b])) {
+    const pool = DATA.exercises.filter(e => e.m === m && !used.has(e.id));
+    const heavy = list.some(p => EX[p.ex]?.m === m && EX[p.ex].c);
+    const pick = pool.find(e => !heavy || !e.c) || pool[0];
+    if (pick) return standard(pick);
+  }
+  return null;
+}
+
+/** The session cut or completed to the number of exercises chosen. */
+function resized(base, count) {
+  const list = base.map(p => ({ ...p }));
+  while (list.length > Math.max(1, count)) list.splice(leastImportant(list), 1);
+  while (list.length < count) {
+    const extra = extraFor(list);
+    if (!extra) break;
+    list.push(extra);
+  }
+  return list;
+}
+
+/**
+ * Fits the session into the time chosen: fewer exercises, then sets, then rests; or more sets.
+ * With a number of exercises chosen (count), that number is kept and only sets and rests move.
+ */
+function fit(base, minutes, people, count = 0) {
+  const list = count ? resized(base, count) : base.map(p => ({ ...p }));
+  const goal = minutes * 60, total = () => seconds(list, people);
+  const removed = count ? base.filter(b => !list.some(p => p.ex === b.ex)).map(b => exName(b.ex)) : [];
+  while (!count && total() > goal + 150 && list.length > 2) {
+    const worst = leastImportant(list);
     removed.push(exName(list[worst].ex));
     list.splice(worst, 1);
   }
@@ -213,24 +253,31 @@ const SLOTS = {
     ['plank sidePlank', 3, 30, 60, 45], ['rotaryTorso woodchop pallofPress russianTwist', 3, 12, 15, 45]],
 };
 
+const PART_MUSCLES = { chest: ['chest'], back: ['back'], shoulders: ['shoulders', 'rearDelts'], biceps: ['biceps'],
+  triceps: ['triceps'], legs: ['quads', 'hamstrings', 'calves'], glutes: ['glutes'], abs: ['abs', 'obliques'] };
+
 const partList = parts => Object.keys(PARTS).filter(p => parts.includes(p)).map(p => PARTS[p]);
 const partsName = parts => (parts.length > 3 ? 'Sur mesure' : partList(parts).join(' · '));
 
-/** Every part gets its main exercise, then the parts take turns until the time is full. */
-function buildParts(parts, minutes, people, variant) {
+/**
+ * Every part gets its main exercise, then the parts take turns until the time is full,
+ * or until the number of exercises asked for (count).
+ */
+function buildParts(parts, minutes, people, variant, count = 0) {
   const order = PART_ORDER.filter(p => parts.includes(p));
   const limit = minutes * 60 + 150, picked = order.map(() => []), used = new Set();
   const rounds = Math.max(0, ...order.map(p => SLOTS[p].length));
+  const full = () => count > 0 && picked.flat().length >= count;
   for (let round = 0; round < rounds; round++) {
     order.forEach((part, i) => {
       const slot = SLOTS[part][round];
-      if (!slot) return;
+      if (!slot || full()) return;
       const pool = slot[0].split(' ').filter(id => EX[id]);
       const id = pool.map((_, k) => pool[(variant + k) % pool.length]).find(x => !used.has(x));
       if (!id) return;
       const e = { ex: id, sets: slot[1], min: slot[2], max: slot[3], rest: slot[4] };
-      // The first exercise of a part is always kept, the others only if there is time.
-      if (picked[i].length) {
+      // Automatic: the first exercise of a part is always kept, the others only if there is time.
+      if (!count && picked[i].length) {
         const trial = picked.map((list, k) => (k === i ? [...list, e] : list)).flat();
         if (trial.length > 9 || seconds(trial, people) > limit) return;
       }
@@ -238,13 +285,24 @@ function buildParts(parts, minutes, people, variant) {
       picked[i].push(e);
     });
     // Every part has its exercise: shorten the sets before anything has to be dropped.
-    if (round === 0) {
+    if (round === 0 && !count) {
       while (seconds(picked.flat(), people) > limit) {
         const longest = picked.map(list => list[0]).filter(e => e && e.sets > 2).sort((a, b) => b.sets - a.sets)[0];
         if (!longest) break;
         longest.sets -= 1;
       }
     }
+  }
+  // More exercises asked for than the lists above hold: take others for the same muscles.
+  for (let added = count > 0; added && !full();) {
+    added = false;
+    order.forEach((part, i) => {
+      const d = !full() && DATA.exercises.find(e => PART_MUSCLES[part].includes(e.m) && !used.has(e.id));
+      if (!d) return;
+      used.add(d.id);
+      picked[i].push(standard(d));
+      added = true;
+    });
   }
   return picked.flat();
 }
@@ -253,12 +311,25 @@ function buildParts(parts, minutes, people, variant) {
 function planned() {
   const minutes = draft.minutes || S.profile.minutes, people = draft.friends.length + 1;
   const custom = draft.parts.length > 0, tpl = custom ? null : draft.tpl || nextTpl();
-  const base = custom ? buildParts(draft.parts, minutes, people, draft.variant) : S.program[tpl];
+  const count = S.profile.count || 0;
+  const base = custom ? buildParts(draft.parts, minutes, people, draft.variant, count) : S.program[tpl];
+  const plan = fit(base, minutes, people, count);
+  const notes = [];
+  if (custom) {
+    const missing = draft.parts.filter(part => !plan.list.some(p => PART_MUSCLES[part].includes(EX[p.ex]?.m)));
+    if (missing.length) notes.push(`Pas de place pour : ${partList(missing).join(', ')}.`);
+  }
+  if (plan.removed.length) notes.push(`Retiré pour ${count ? `faire ${count} exercices` : 'tenir le temps'} : ${plan.removed.join(', ')}.`);
+  if (count) {
+    const n = plan.list.length;
+    if (n < count) notes.push(`Seulement ${n} exercices possibles avec ces muscles.`);
+    if (plan.minutes > minutes + 5) notes.push(`Avec ${n} exercices, prévois environ ${plan.minutes} min.`);
+    else if (plan.minutes < minutes - 5) notes.push(`Avec ${n} exercices, la séance dure environ ${plan.minutes} min.`);
+  }
   return {
-    tpl, minutes, custom,
+    tpl, minutes, custom, count, plan, notes,
     name: custom ? partsName(draft.parts) : dayInfo(tpl).name,
     opt: custom ? false : dayInfo(tpl).opt,
-    plan: fit(base, minutes, people),
   };
 }
 
@@ -688,7 +759,7 @@ function home() {
 
 function prepare() {
   if (S.active) return session();
-  const { tpl, minutes, custom, name, plan } = planned();
+  const { tpl, minutes, custom, count, name, plan, notes } = planned();
   const end = new Date(Date.now() + plan.minutes * 60000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const chips = (list, on, act) => `<div class="row wrap">${list.map(([v, label]) =>
     `<button class="chip ${v === on ? 'on' : ''}" data-act="${act}" data-id="${esc(v)}">${esc(label)}</button>`).join('')}</div>`;
@@ -701,6 +772,8 @@ function prepare() {
     <h2>Ou une séance du programme</h2>${chips(TPL.filter(t => S.profile.legs || t !== 'J').map(t => [t, dayInfo(t).name]), tpl, 'pick-tpl')}
     ${custom ? '' : `<p class="muted">${esc(dayInfo(tpl).sub)}</p>`}
     <h2>Temps disponible</h2>${chips([30, 45, 60, 75, 90, 120].map(m => [String(m), m + ' min']), String(minutes), 'pick-min')}
+    <h2>Nombre d'exercices</h2>${chips([0, 3, 4, 5, 6, 7, 8, 9, 10, 12].map(n => [String(n), n ? String(n) : 'Auto']), String(count), 'pick-count')}
+    <p class="muted small">${count ? "Les séries et les repos s'ajustent à ta durée." : 'Auto : Titan choisit selon ta durée.'}</p>
     <h2>Avec des amis (sur ton téléphone)</h2>
     <div class="row wrap">${known.map(n => `<button class="chip ${draft.friends.includes(n) ? 'on' : ''}" data-act="friend" data-id="${esc(n)}">${esc(n)}</button>`).join('')}
       <button class="chip" data-act="add-friend">+ Ami</button></div>
@@ -709,7 +782,7 @@ function prepare() {
     <div class="card">
       <div class="row between"><div class="label">${plan.list.length} exercices</div><div class="muted small">≈ ${plan.minutes} min · fini vers ${end}</div></div>
       ${plan.list.map(p => `<div class="row between"><span class="grow">${esc(exName(p.ex))}</span><span class="muted num">${p.sets} × ${p.min}-${p.max}</span></div>`).join('')}
-      ${plan.removed.length ? `<p class="muted small">Retiré pour tenir le temps : ${esc(plan.removed.join(', '))}.</p>` : ''}
+      ${notes.map(n => `<p class="muted small">${esc(n)}</p>`).join('')}
     </div>
     <button class="primary big" data-act="start">Commencer la séance</button>`;
 }
@@ -1013,6 +1086,7 @@ const actions = {
   },
   variant: () => { draft.variant += 1; render(); },
   'pick-tpl': el => { draft.tpl = el.dataset.id; draft.parts = []; render(); },
+  'pick-count': el => { S.profile.count = Number(el.dataset.id); save(); render(); },
   'pick-min': el => { draft.minutes = Number(el.dataset.id); S.profile.minutes = draft.minutes; save(); render(); },
   friend: el => {
     const n = el.dataset.id;

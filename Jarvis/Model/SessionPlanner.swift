@@ -1,6 +1,7 @@
 import Foundation
 
 /// Fits a workout into the time the user has, rests included.
+/// When the user chose a number of exercises, that number is kept and only sets and rests move.
 /// Too long: removes the least important exercises, then sets, then trims rests a little.
 /// Too short: adds exercises for the muscles of the session (priorities first), then sets.
 enum SessionPlanner {
@@ -56,7 +57,8 @@ enum SessionPlanner {
     }
 
     static func fit(_ base: [PlannedExercise], minutes target: Int, equipment: Set<Equipment>,
-                    priorities: [MuscleGroup], warmups: Bool, people: Int = 1, addExercises: Bool = true) -> Plan {
+                    priorities: [MuscleGroup], warmups: Bool, people: Int = 1, addExercises: Bool = true,
+                    count: Int? = nil) -> Plan {
         var list = base
         let goal = Double(target) * 60
         let tolerance: Double = 150
@@ -64,10 +66,15 @@ enum SessionPlanner {
         var plan = Plan(exercises: list, minutes: minutes(list, warmups: warmups, people: people))
         guard !list.isEmpty else { return plan }
         let prio = Set(priorities)
+        if let count {
+            list = resized(base, to: count, equipment: equipment, priorities: prio)
+            plan.removed = base.filter { b in !list.contains { $0.id == b.id } }.map(\.name)
+            plan.added = Set(list.map(\.id)).subtracting(base.map(\.id))
+        }
 
         // ---- Too long ----
         // 1. Drop the least important exercises (never the first one).
-        while total(list) > goal + tolerance && list.count > 2 {
+        while count == nil && total(list) > goal + tolerance && list.count > 2 {
             let candidates = list.indices.dropFirst()
             guard let worst = candidates.min(by: { importance(list, $0, prio) < importance(list, $1, prio) }) else { break }
             plan.removed.append(list[worst].name)
@@ -97,7 +104,7 @@ enum SessionPlanner {
 
         // ---- Too short ----
         if total(list) < goal - tolerance {
-            for extra in addExercises ? extras(for: list, removed: Set(base.map(\.exerciseID)).subtracting(list.map(\.exerciseID)),
+            for extra in addExercises && count == nil ? extras(for: list, removed: Set(base.map(\.exerciseID)).subtracting(list.map(\.exerciseID)),
                                                equipment: equipment, priorities: prio) : [] {
                 guard total(list) < goal - tolerance else { break }
                 let trial = list + [extra]
@@ -119,7 +126,31 @@ enum SessionPlanner {
         }
         plan.exercises = list
         plan.minutes = minutes(list, warmups: warmups, people: people)
+        if let count {
+            if list.count < count {
+                plan.notes.append("Seulement \(list.count) exercices possibles avec ces muscles et tes machines.")
+            }
+            if plan.minutes > target + 5 {
+                plan.notes.append("Avec \(list.count) exercices, prévois environ \(plan.minutes) min de muscu.")
+            } else if plan.minutes < target - 5 {
+                plan.notes.append("Avec \(list.count) exercices, la muscu dure environ \(plan.minutes) min.")
+            }
+        }
         return plan
+    }
+
+    /// The session cut or completed to the number of exercises the user chose (the first one always stays).
+    static func resized(_ base: [PlannedExercise], to count: Int, equipment: Set<Equipment>, priorities: Set<MuscleGroup>) -> [PlannedExercise] {
+        var list = base
+        while list.count > max(1, count) {
+            guard let worst = list.indices.dropFirst().min(by: { importance(list, $0, priorities) < importance(list, $1, priorities) }) else { break }
+            list.remove(at: worst)
+        }
+        while list.count < count {
+            guard let extra = extras(for: list, removed: [], equipment: equipment, priorities: priorities).first else { break }
+            list.append(extra)
+        }
+        return list
     }
 
     /// The higher, the more an exercise must stay in a short session.

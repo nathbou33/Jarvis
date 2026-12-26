@@ -19,6 +19,19 @@ enum BodyPart: String, CaseIterable, Identifiable {
         }
     }
 
+    var muscles: [MuscleGroup] {
+        switch self {
+        case .chest: [.chest]
+        case .back: [.back]
+        case .shoulders: [.shoulders, .rearDelts]
+        case .biceps: [.biceps]
+        case .triceps: [.triceps]
+        case .legs: [.quads, .hamstrings, .calves]
+        case .glutes: [.glutes]
+        case .abs: [.abs, .obliques]
+        }
+    }
+
     /// Order of the exercises in a session: the biggest muscles first, abs last.
     static let sessionOrder: [BodyPart] = [.legs, .chest, .back, .shoulders, .glutes, .biceps, .triceps, .abs]
 
@@ -32,9 +45,10 @@ enum BodyPart: String, CaseIterable, Identifiable {
 }
 
 /// Builds a session from body parts: every part gets its main exercise,
-/// then the parts take turns until the time is full.
+/// then the parts take turns until the time is full, or until the number of exercises asked for.
 enum MuscleSession {
 
+    /// Most exercises chosen automatically.
     static let maxExercises = 9
 
     static func name(_ parts: Set<BodyPart>) -> String {
@@ -108,9 +122,16 @@ enum MuscleSession {
         }
     }
 
-    /// `variant` > 0 proposes other exercises for the same muscles.
+    /// Picked parts that got no exercise (fewer exercises than parts, or no machine for them).
+    static func missing(_ parts: Set<BodyPart>, in list: [PlannedExercise]) -> [BodyPart] {
+        BodyPart.allCases.filter { part in
+            parts.contains(part) && !list.contains { e in e.def.map { part.muscles.contains($0.muscle) } == true }
+        }
+    }
+
+    /// `variant` > 0 proposes other exercises for the same muscles. `count` nil = as many as the time allows.
     static func build(_ parts: Set<BodyPart>, minutes: Int, equipment: Set<Equipment>, warmups: Bool,
-                      people: Int = 1, variant: Int = 0) -> [PlannedExercise] {
+                      people: Int = 1, variant: Int = 0, count: Int? = nil) -> [PlannedExercise] {
         let order = BodyPart.sessionOrder.filter(parts.contains)
         guard !order.isEmpty else { return [] }
         let available = Set(ExerciseLibrary.available(with: equipment).map(\.id))
@@ -121,20 +142,21 @@ enum MuscleSession {
         func seconds(_ lists: [[PlannedExercise]]) -> Double {
             SessionPlanner.seconds(lists.flatMap { $0 }, warmups: warmups, people: people)
         }
+        func isFull() -> Bool { count.map { picked.flatMap { $0 }.count >= $0 } == true }
 
         let rounds = order.map { slots($0).count }.max() ?? 0
         for round in 0..<rounds {
             for (i, part) in order.enumerated() {
                 let list = slots(part)
-                guard round < list.count else { continue }
+                guard round < list.count, !isFull() else { continue }
                 let s = list[round]
                 let pool = s.candidates.filter { available.contains($0) }
                 guard !pool.isEmpty,
                       let id = (0..<pool.count).map({ pool[(variant + $0) % pool.count] }).first(where: { !used.contains($0) })
                 else { continue }
                 let e = PlannedExercise(exerciseID: id, sets: s.sets, repMin: s.repMin, repMax: s.repMax, rest: s.rest)
-                // The first exercise of a part is always kept, the others only if there is time.
-                if !picked[i].isEmpty {
+                // Automatic: the first exercise of a part is always kept, the others only if there is time.
+                if count == nil && !picked[i].isEmpty {
                     var trial = picked
                     trial[i].append(e)
                     if trial.flatMap({ $0 }).count > maxExercises || seconds(trial) > limit { continue }
@@ -143,13 +165,28 @@ enum MuscleSession {
                 picked[i].append(e)
             }
             // Every part has its exercise: shorten the sets before anything has to be dropped.
-            if round == 0 {
+            if round == 0 && count == nil {
                 while seconds(picked) > limit {
                     let longest = picked.indices.filter { (picked[$0].first?.sets ?? 0) > 2 }
                         .max { picked[$0][0].sets < picked[$1][0].sets }
                     guard let i = longest else { break }
                     picked[i][0].sets -= 1
                 }
+            }
+        }
+        // More exercises asked for than the lists above hold: take others for the same muscles.
+        var added = count != nil
+        while added && !isFull() {
+            added = false
+            for (i, part) in order.enumerated() where !isFull() {
+                guard let d = ExerciseLibrary.available(with: equipment).first(where: { part.muscles.contains($0.muscle) && !used.contains($0.id) })
+                else { continue }
+                used.insert(d.id)
+                picked[i].append(d.timed
+                    ? PlannedExercise(exerciseID: d.id, sets: 3, repMin: 30, repMax: 60, rest: 45)
+                    : PlannedExercise(exerciseID: d.id, sets: 3, repMin: d.compound ? 8 : 10, repMax: d.compound ? 10 : 15,
+                                      rest: d.compound ? 120 : 75))
+                added = true
             }
         }
         return picked.flatMap { $0 }

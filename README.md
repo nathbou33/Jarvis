@@ -20,7 +20,7 @@ Ce qu'un site ne peut pas faire sur iPhone : Apple Watch, écran verrouillé, wi
 
 ## Séance sur mesure
 
-Onglet **Séance** : touche les parties du corps (Pecs, Dos, Épaules, Biceps, Triceps, Jambes, Fessiers, Abdos), puis **Voir ma séance**. Titan choisit les exercices avec les machines de ta salle et les ajuste au temps dont tu disposes ; **Autre proposition** en choisit d'autres. La même chose existe pour ajouter une séance au programme : Programme › **Nouvelle séance : je choisis les muscles**.
+Onglet **Séance** : touche les parties du corps (Pecs, Dos, Épaules, Biceps, Triceps, Jambes, Fessiers, Abdos), puis **Voir ma séance**. Titan choisit les exercices avec les machines de ta salle et les ajuste au temps dont tu disposes ; **Autre proposition** en choisit d'autres. **Nombre d'exercices** : « Auto » selon ta durée, ou le nombre que tu veux (les séries et les repos s'ajustent alors au temps). La même chose existe pour ajouter une séance au programme : Programme › **Nouvelle séance : je choisis les muscles**.
 
 ## Ce que fait l'app
 
