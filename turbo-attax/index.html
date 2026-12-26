@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <title>Scanner Turbo Attax F1</title>
 <meta name="claude:search" content="Application pour reconnaître une carte Topps Turbo Attax F1 à partir d'une photo, connaître son niveau de rareté et une fourchette de prix de revente avec les sources. On y cherche aussi une carte dans les listes 2021 à 2026 et on y range sa collection. Bandeau rouge course, pneus de couleur pour la rareté. Autres noms : estimateur de cartes F1, cote Turbo Attax, card scanner.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c4101f"><meta name="apple-mobile-web-app-title" content="Turbo Attax">
+<link rel="apple-touch-icon" href="icone-180.png"><link rel="icon" type="image/png" href="icone-180.png"><link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titillium+Web:ital,wght@0,400;0,600;0,700;0,900;1,700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#17181b);--ink:light-dark(#16171a,#f3f3f1);--soft:light-dark(#f1f1ef,#232529);--line:light-dark(#d5d5d1,#3a3d43);--mute:light-dark(#5b5e64,#a9adb5);--red:#c4101f;--link:light-dark(#b00d1b,#ff8a8f)}
@@ -16,8 +18,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Titillium Web
 h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,5vw,36px);font-weight:900;line-height:1.05}h2{font-size:clamp(28px,5vw,40px);font-weight:900;line-height:1.05}h3{font-size:20px;font-weight:700;line-height:1.2}
 a{color:var(--link)}button,input,select{font:inherit;color:inherit}
 [hidden]{display:none!important}
-.in{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
-header{background:var(--red);color:#fff}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,4vw,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}
+header{background:var(--red);color:#fff;padding-top:env(safe-area-inset-top,0px)}
 header .in{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between;padding-block:18px}
 nav{display:flex;gap:4px;flex-wrap:wrap}
 nav a{color:#fff;text-decoration:none;font-weight:700;min-height:44px;display:flex;align-items:center;padding:0 14px;border-radius:6px}
@@ -35,6 +37,7 @@ label{font-weight:600;display:block}select,input[type=text],input[type=search],i
 .slot small{display:block;font-weight:400;color:var(--mute);font-size:14px;margin-top:6px}
 .slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#111}.slot svg{height:100%;width:100%;background:#c4101f;border-radius:7px}
 .slot input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.slot:focus-within{outline:3px solid #1f7fd6}
+.solo{display:grid;grid-template-columns:1fr 1fr;gap:12px}.solo p{grid-column:1/-1}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .note{color:var(--mute);font-size:15px}.msg{border-radius:8px;padding:10px 14px;background:light-dark(#fdeaea,#46191d);font-weight:600}
 .msg.ok{background:light-dark(#e6eefb,#1c2c44)}
@@ -80,6 +83,11 @@ nav{position:fixed;z-index:5;inset:auto 0 0 0;background:#c4101f;display:grid;gr
     <div class="slots">
       <label class="slot" id="s0"><svg viewBox="0 0 120 130" aria-hidden="true"><path d="M0 130 78 0h42v130z" fill="#a80c19"/><g transform="rotate(24 60 65)"><g fill="#16171a"><rect x="33" y="25" width="13" height="21" rx="4"/><rect x="74" y="25" width="13" height="21" rx="4"/><rect x="30" y="88" width="16" height="24" rx="4"/><rect x="74" y="88" width="16" height="24" rx="4"/></g><path d="M44 35h32M44 99h32" stroke="#16171a" stroke-width="3"/><path d="M36 10h48l-3 9H39z" fill="#16171a"/><path d="M60 8c4 0 5 6 6 16l3 26 9 8 1 26-9 8-2 22H52l-2-22-9-8 1-26 9-8 3-26c1-10 2-16 6-16z" fill="#fff"/><path d="M60 8c4 0 5 6 6 16l3 26 9 8 1 26-9 8-2 22h-8z" fill="#d9dadd"/><path d="M42 60l6-3v30l-7-4zM78 60l-6-3v30l7-4z" fill="#1f7fd6"/><ellipse cx="60" cy="59" rx="7" ry="10" fill="#16171a"/><circle cx="60" cy="61" r="5" fill="#f2b705"/><path d="M57 72h6l2 36H55z" fill="#c4101f"/><rect x="40" y="113" width="40" height="9" rx="1.5" fill="#16171a"/></g></svg><span>Photo de face<small>Appuie pour ajouter</small></span><input id="photo-face" type="file" accept="image/*" aria-label="Photo de face"></label>
       <label class="slot" id="s1"><svg viewBox="0 0 120 130" aria-hidden="true"><path d="M0 130 78 0h42v130z" fill="#a80c19"/><rect x="16" y="16" width="88" height="12" rx="3" fill="#fff"/><g fill="#fff" opacity=".55"><rect x="16" y="38" width="88" height="6" rx="3"/><rect x="16" y="50" width="70" height="6" rx="3"/><rect x="16" y="62" width="80" height="6" rx="3"/></g><rect x="60" y="92" width="48" height="24" rx="5" fill="#fff"/><text x="84" y="110" text-anchor="middle" font-family="Titillium Web,sans-serif" font-weight="900" font-size="17" fill="#16171a">345</text></svg><span>Photo du dos<small>Pour lire le numéro</small></span><input id="photo-dos" type="file" accept="image/*" aria-label="Photo du dos"></label>
+    </div>
+    <div id="solo" class="solo" hidden>
+      <label>Numéro de la carte<input type="text" id="num" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="search" maxlength="8" placeholder="302 ou LE8"></label>
+      <label>Année<select id="an"><option value="">Je ne sais pas</option></select></label>
+      <p class="note">C’est le tout petit numéro dans un coin, devant ou au dos. Ce n’est ni le prix en MIL, ni les notes ATT et DEF. Avec lui, le résultat est bien plus sûr.</p>
     </div>
     <button class="btn go" id="go" disabled>Reconnaître la carte</button>
     <div id="smsg" role="status"></div>
@@ -181,26 +189,54 @@ function list(){const w=strip($('q').value).split(/\s+/).filter(Boolean),y=+$('f
 /* collection */
 const key=(c,v)=>c[0]+'-'+nn(c[1])+'-'+(v||'base');
 const saveLocal=()=>{try{localStorage.setItem('ta-col',JSON.stringify(col))}catch{}};
-async function put(it){if(db&&uid){const d=db.doc('data/users/'+uid+'/'+it.k);if(it.q>0)await d.set(it);else await d.delete()}else{col=col.filter(x=>x.k!==it.k);if(it.q>0)col.push(it);saveLocal();drawCol()}}
+async function put(it){if(db&&uid){const d=db.doc('data/users/'+uid+'/'+it.k);if(it.q>0)await d.set(it);else await d.delete()}else{col=col.filter(x=>x.k!==it.k);if(it.q>0)col.push(it);saveLocal();navigator.storage?.persist?.().catch(()=>{});drawCol()}}
 async function add(){const b=$('add'),k=key(cur.c,cur.v),o=col.find(x=>x.k===k);b.disabled=true;
   const it={k,y:cur.c[0],n:cur.c[1],v:cur.v||'',q:(o?.q||0)+1,t:o?.t||Date.now()};
   if(cur.live?.length)it.live=cur.live.map(({lo,hi,cur,k,d,s,u,t})=>({lo,hi,cur,k,d,s,u,t}));else if(o?.live)it.live=o.live;
   try{await put(it);$('amsg').textContent='Ajoutée. Tu en as '+it.q+'.'}catch{$('amsg').textContent='Pas enregistrée. Vérifie ta connexion et réessaie.'}b.disabled=false}
 function drawCol(){const h=$('col');if(!col.length){h.innerHTML='<p style="margin:14px 0 18px;max-width:60ch">Ta collection est vide. Scanne une carte ou cherche-la dans la liste, puis appuie sur « Ajouter à ma collection ». Sa valeur totale s’affichera ici.</p><a class="btn go" href="#scanner">Scanner une carte</a>';return}
   let a=0,b=0,n=0,no=0;const it=col.map(o=>{const c=find(o.y,o.n);if(!c)return null;const p=price(c,o.v,o.live);n+=o.q;if(p){a+=p.lo*o.q;b+=p.hi*o.q}else no+=o.q;return{o,c,p,R:rarity(c,o.v)}}).filter(Boolean).sort((x,y)=>(y.p?.hi||0)-(x.p?.hi||0));
-  h.innerHTML=`<div class="sum"><div><b>${rng(a,b)}</b>valeur totale possible${no?', sans compter '+no+' carte'+(no>1?'s':'')+' sans prix':''}</div><div><b>${n}</b>carte${n>1?'s':''}</div><div><b>${it.filter(x=>x.R.t>=4).reduce((s,x)=>s+x.o.q,0)}</b>très rares ou mieux</div></div><div class="list">${it.map(({o,c,p,R})=>`<div style="border-bottom:1px solid var(--line);padding-bottom:10px"><button class="it" style="border:0" data-y="${c[0]}" data-n="${e(c[1])}" data-v="${e(o.v)}">${dot(R.t)}<span><b>${e(c[2])}${o.v?(+o.v?' /'+e(o.v):' rose'):''}</b><small>${c[0]}, n° ${e(c[1])}, ${e(c[3])}<br>${T[R.t][0]}</small></span><span class="v">${p?(p.mode==='exact'?'':'<small>environ</small>')+rng(p.lo,p.hi):'<small>pas de<br>prix réel</small>'}</span></button><div class="own"><button data-k="${e(o.k)}" data-d="-1" aria-label="Retirer un exemplaire">−</button><b style="min-width:34px;text-align:center">${o.q}</b><button data-k="${e(o.k)}" data-d="1" aria-label="Ajouter un exemplaire">+</button></div></div>`).join('')}</div><p id="cmsg" class="note" role="status" style="margin-top:14px"></p>`}
+  h.innerHTML=`<div class="sum"><div><b>${rng(a,b)}</b>valeur totale possible${no?', sans compter '+no+' carte'+(no>1?'s':'')+' sans prix':''}</div><div><b>${n}</b>carte${n>1?'s':''}</div><div><b>${it.filter(x=>x.R.t>=4).reduce((s,x)=>s+x.o.q,0)}</b>très rares ou mieux</div></div><div class="list">${it.map(({o,c,p,R})=>`<div style="border-bottom:1px solid var(--line);padding-bottom:10px"><button class="it" style="border:0" data-y="${c[0]}" data-n="${e(c[1])}" data-v="${e(o.v)}">${dot(R.t)}<span><b>${e(c[2])}${o.v?(+o.v?' /'+e(o.v):' rose'):''}</b><small>${c[0]}, n° ${e(c[1])}, ${e(c[3])}<br>${T[R.t][0]}</small></span><span class="v">${p?(p.mode==='exact'?'':'<small>environ</small>')+rng(p.lo,p.hi):'<small>pas de<br>prix réel</small>'}</span></button><div class="own"><button data-k="${e(o.k)}" data-d="-1" aria-label="Retirer un exemplaire">−</button><b style="min-width:34px;text-align:center">${o.q}</b><button data-k="${e(o.k)}" data-d="1" aria-label="Ajouter un exemplaire">+</button></div></div>`).join('')}</div>${db?'':'<p class="note" style="margin-top:14px">Ta collection est gardée seulement sur cet appareil. Pour ne pas la perdre, ajoute l’appli à ton écran d’accueil et ouvre-la depuis là.</p>'}<p id="cmsg" class="note" role="status" style="margin-top:14px"></p>`}
 $('col').addEventListener('click',async x=>{const b=x.target.closest('[data-k]');if(!b)return;const o=col.find(i=>i.k===b.dataset.k);if(!o)return;b.disabled=true;try{await put({...o,q:o.q+ +b.dataset.d})}catch{$('cmsg').textContent='Changement non enregistré. Réessaie.';b.disabled=false}});
 /* photos */
 async function shrink(f){const u=URL.createObjectURL(f),im=new Image;try{await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=u})}finally{setTimeout(()=>URL.revokeObjectURL(u),5000)}const w=im.naturalWidth,h=im.naturalHeight,s=Math.min(1,1800/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return new Promise((r,j)=>c.toBlob(b=>b?r(b):j(),'image/jpeg',.9))}
 ['photo-face','photo-dos'].forEach((id,i)=>$(id).onchange=async x=>{const f=x.target.files[0];if(!f)return;$('smsg').innerHTML='';try{files[i]=await shrink(f)}catch{$('smsg').innerHTML='<p class="msg">Je n’arrive pas à ouvrir cette image. Essaie une photo JPEG ou PNG.</p>';return}
   if(urls[i])URL.revokeObjectURL(urls[i]);urls[i]=URL.createObjectURL(files[i]);const s=$('s'+i);s.querySelector('img')?.remove();const g=new Image;g.src=urls[i];g.alt=i?'Dos de ta carte':'Face de ta carte';s.prepend(g);s.classList.add('on');ready()});
-function ready(){$('go').disabled=!(files[0]||files[1])}
+const seul=()=>!sample||!lim?.images;
+function ready(){$('go').disabled=!(files[0]||files[1]||seul()&&nn($('num').value))}
+$('num').oninput=ready;$('num').onkeydown=x=>{if(x.key==='Enter'){x.target.blur();if(!$('go').disabled)$('go').click()}};
+/* lecture sur le téléphone, quand l'appli est ouverte hors de Claude */
+let ocr=null;
+const lecteur=()=>ocr??=(async()=>{const d=new URL('ocr/',location.href).href;
+  if(!window.Tesseract)await new Promise((r,j)=>{const x=document.createElement('script');x.src=d+'tesseract.min.js';x.onload=r;x.onerror=()=>{x.remove();j()};document.head.append(x)});
+  const w=await Tesseract.createWorker('eng',1,{workerPath:d+'worker.min.js',corePath:d,langPath:d,errorHandler:()=>{}});await w.setParameters({tessedit_pageseg_mode:'11'});return w})().catch(x=>{ocr=null;throw x});
+async function gris(f,local){const u=URL.createObjectURL(f),im=new Image;try{await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=u})}finally{URL.revokeObjectURL(u)}
+  const k=1600/Math.max(im.naturalWidth,im.naturalHeight),c=document.createElement('canvas'),W=c.width=Math.round(im.naturalWidth*k),H=c.height=Math.round(im.naturalHeight*k),g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';g.drawImage(im,0,0,W,H);
+  const d=g.getImageData(0,0,W,H),a=d.data,v=new Float32Array(W*H);for(let i=0;i<v.length;i++)v[i]=.3*a[4*i]+.59*a[4*i+1]+.11*a[4*i+2];
+  if(local){/* contraste local : compense les reflets */const w1=W+1,I=new Float64Array(w1*(H+1)),R=Math.round(Math.max(W,H)/40);for(let y=0;y<H;y++){let s=0;for(let x=0;x<W;x++){s+=v[y*W+x];I[(y+1)*w1+x+1]=I[y*w1+x+1]+s}}
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){const x0=Math.max(0,x-R),x1=Math.min(W,x+R),y0=Math.max(0,y-R),y1=Math.min(H,y+R),m=(I[y1*w1+x1]-I[y0*w1+x1]-I[y1*w1+x0]+I[y0*w1+x0])/((x1-x0)*(y1-y0)),i=4*(y*W+x);a[i]=a[i+1]=a[i+2]=Math.max(0,Math.min(255,128+(v[y*W+x]-m)*2.2))}}
+  else for(let i=0;i<v.length;i++)a[4*i]=a[4*i+1]=a[4*i+2]=v[i];
+  g.putImageData(d,0,0);return c}
+function ecart(a,b,m){if(Math.abs(a.length-b.length)>m)return m+1;let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[b.length]}
+const VIDE=['the','turbo','attax','edition','grid','team'],mots=s=>strip(s).split(/[^a-z0-9]+/).filter(k=>k.length>2&&!/^\d+$/.test(k)&&!VIDE.includes(k));
+/* textes lus (mot, confiance) -> cartes classées ; le numéro tapé et l'année filtrent la liste */
+function classer(lus,num,an){const L=[...new Set(lus.flatMap(([t])=>strip(t).split(/[^a-z]+/)).filter(t=>t.length>2))],N=new Set(lus.filter(x=>x[1]>=50).map(([t])=>nn(t)).filter(t=>/^(\d{1,3}|LE\d{1,2}|EDG\d+)$/.test(t))),
+  sim={},pr=k=>{if(k in sim)return sim[k];let b=0;const m=k.length>=8?2:k.length>=5?1:0;for(const t of L){if(t===k)return sim[k]=1;if(k.length>=5&&t.includes(k))b=Math.max(b,.95);else if(m){const d=ecart(k,t,m);if(d<=m)b=Math.max(b,1-1.5*d/k.length)}if(k.length>=7&&t.length>=5&&k.includes(t))b=Math.max(b,.9*t.length/k.length)}return sim[k]=b},
+  val=s=>{const w=mots(s),n=w.reduce((a,k)=>a+k.length,0);return n?w.reduce((a,k)=>a+pr(k)*k.length,0)/n:0};
+  return C.filter(c=>(!an||c[0]===an)&&(!num||nn(c[1])===num)).map(c=>{const nom=val(c[2]),cat=val(c[3]),n=N.has(nn(c[1]));return{c,nom,s:5*nom+4*cat+(n?nn(c[1]).length>2?5:1.5:0)}}).sort((a,b)=>b.s-a.s||b.c[0]-a.c[0])}
+async function surPlace(){const b=$('go'),im=files.filter(Boolean),num=nn($('num').value),an=+$('an').value,dit=t=>$('smsg').innerHTML=t;let lus=[],panne=false;
+  b.disabled=true;b.classList.add('spin');b.textContent='Je lis ta carte';dit(im.length?'<p class="note">La première fois, l’appli charge son lecteur (environ 7 Mo). Ta photo reste sur ton téléphone.</p>':'');
+  if(im.length&&!(num&&an))try{const w=await lecteur();for(const f of im)for(const l of[false,true]){const r=await w.recognize(await gris(f,l));lus.push(...r.data.words.filter(x=>x.confidence>20&&/[a-z0-9]{2}/i.test(x.text)).map(x=>[x.text,x.confidence]))}}catch{panne=true}
+  const m=classer(lus,num,an),h=m[0];cur=null;
+  if(!h)dit(`<p class="msg">Aucune carte n° ${e($('num').value.trim())}${an?' en '+an:''} dans mes listes. Vérifie le numéro${an?' et l’année':''}.</p>`);
+  else if(!num&&h.s<4)dit(`<p class="msg">${panne?'Le lecteur de photo n’a pas pu se charger.':'Je n’arrive pas à lire cette carte, sans doute à cause des reflets.'} Tape son petit numéro juste au-dessus, puis appuie encore.</p>`);
+  else{dit('');const seule=num&&m.length===1;cur={c:h.c,v:'',alt:m.slice(1,num?6:8).filter(x=>num||x.s>=h.s-3.5).map(x=>x.c),info:`<div class="msg ${seule?'ok':''}">${seule?`Voici la carte n° ${e(h.c[1])} de ${h.c[0]}. Vérifie que le nom est le bon.`:num?`Ce numéro existe sur ${m.length} cartes, une par année. ${h.s>=2.5&&h.s-m[1].s>=1.5?'D’après la photo, c’est celle-ci.':'Je ne peux pas dire laquelle est la tienne.'} Compare avec ta carte, les autres sont en bas.`:'Proposition à vérifier : compare le nom et le numéro avec ta carte. Si ce n’est pas elle, tape le numéro ou regarde les autres cartes en bas.'} Si elle est numérotée (12/99 par exemple), choisis-le dans « Version de la carte ».</div>`}}
+  draw();if(cur&&innerWidth<821)$('res').scrollIntoView({block:'start'});b.classList.remove('spin');b.textContent='Reconnaître la carte';ready()}
 const ERR={not_granted:'Tu as refusé l’accès à Claude. Sans lui, pas de reconnaissance photo : recharge la page pour changer d’avis, ou cherche la carte par son nom.',rate_limited:'Limite d’utilisation atteinte pour le moment. Réessaie un peu plus tard.',session_expired:'Ta session a expiré. Reconnecte-toi à Claude.',image_rejected:'Photo refusée. Essaie une autre photo, plus nette.',invalid_json:'La réponse était illisible. Réessaie.',cancelled:''};
 const fail=x=>ERR[x?.code]??'La recherche a échoué. Vérifie ta connexion et réessaie.';
 function match(a){const w=strip(a.nom).split(/[^a-z0-9]+/).filter(k=>k.length>2),num=nn(a.numero),ks=strip(a.categorie);
   return C.map(c=>{let s=0;const nm=num&&(nn(c[1])===num),hit=w.filter(k=>c.s.includes(k)).length;if(+a.annee===c[0])s+=4;if(nm)s+=5;if(w.length)s+=5*hit/w.length;if(ks&&(strip(c[3]).includes(ks)||ks.includes(strip(c[3]))))s+=4;return{c,s,nm,nom:w.length&&hit===w.length}}).sort((x,y)=>y.s-x.s).slice(0,5)}
-$('go').onclick=async()=>{const b=$('go'),im=files.filter(Boolean);if(!im.length)return;
-  if(!sample||!lim?.images){$('smsg').innerHTML='<p class="msg">La reconnaissance photo marche seulement quand l’appli est ouverte dans Claude. Ici, cherche ta carte par son nom ou son numéro.</p>';return}
+$('go').onclick=async()=>{if(seul())return surPlace();const b=$('go'),im=files.filter(Boolean);if(!im.length)return;
   b.disabled=true;b.classList.add('spin');b.textContent='Je regarde ta carte';$('smsg').innerHTML='<p class="note">Compte de 10 secondes à une minute.</p>';
   const cats={};for(const k of Object.values(K)){const n=C.filter(c=>c[0]===k[0]&&c[3]===k[1]);(cats[k[0]]??=[]).push(k[1]+' ('+n[0][1]+(n.length>1?'…'+n[n.length-1][1]:'')+')')}
   const prompt=`Tu identifies une carte Topps Turbo Attax Formula 1 à partir de ${im.length>1?'deux photos : la face puis le dos de la MÊME carte':'une photo'}.
@@ -241,13 +277,13 @@ async function start(st){
   try{const[c,k,p]=await Promise.all(['cards','categories','prices'].map(f=>fetch('data/'+f+'.json').then(r=>{if(!r.ok)throw 0;return r.json()})));
     C=c;for(const x of C)x.s=strip(x[2]+' '+x[3]+' '+x[1]);for(const x of k)K[x[0]+'|'+x[1]]=x;P=p}
   catch{$('res').innerHTML='<p class="msg">Les listes de cartes n’ont pas pu se charger. Recharge la page.</p>';return}
-  if(st?.q)$('q').value=st.q;if(st?.y)$('fy').value=st.y;if(st?.t)$('ft').value=st.t;
+  $('an').insertAdjacentHTML('beforeend',[...new Set(C.map(c=>c[0]))].sort((a,b)=>b-a).map(y=>`<option>${y}</option>`).join(''));if(st?.q)$('q').value=st.q;if(st?.y)$('fy').value=st.y;if(st?.t)$('ft').value=st.t;
   const c0=st?.c&&find(...st.c);cur=c0?{c:c0,v:st.v||''}:{c:find(2026,345),v:'',ex:1};draw();list();
   $('ptxt').textContent=`${P.length} prix relevés entre juillet 2025 et le 25 décembre 2026 : cotes calculées sur les ventes eBay, ventes réelles et annonces en cours. Une recherche du jour peut les compléter.`;
   $('srcs').innerHTML=[['Checklist Insider, liste 2026',(K['2026|F1 Gold']||[])[5]],['F1 Card Trading Europe, chances 2026',(K['2026|Black Edge']||[])[5]],['Grid Cards UK, listes 2023 à 2025','https://gridcards.co.uk/blogs/collections/f1-turbo-attax-2025-checklist'],['Grid Garage, listes 2021 et 2022, tirages','https://www.gridgarage.co/checklists/2025-topps-turbo-attax-formula-1'],['TCDB, tirages 2025','https://www.tcdb.com/ReleaseNotes.cfm/sid/537920'],['SportsCardsPro, cotes','https://www.sportscardspro.com/console/racing-cards-2026-topps-turbo-attax-formula-1'],['CardFolio, ventes','https://www.cardfolio.es/en/prices/formula-1/2026-topps-turbo-attax-f1'],['CardValue, annonces eBay','https://cardvalue.io/topps-f1-turbo-attax']].map(([t,u])=>`<a href="${e(u)}" target="_blank" rel="noopener">${t}</a>`).join(' · ');
   try{col=JSON.parse(localStorage.getItem('ta-col')||'[]')}catch{}if(!Array.isArray(col))col=[];drawCol();
   const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
-  use('sample').then(async s=>{sample=s;lim=s?await s.limits().catch(()=>null):null;if(lim?.webSearch&&cur&&!$('live'))draw()});
+  use('sample').then(async s=>{sample=s;lim=s?await s.limits().catch(()=>null):null;$('solo').hidden=!seul();ready();if(lim?.webSearch&&cur&&!$('live'))draw()});
   Promise.all([use('db'),use('user')]).then(async([d,u])=>{const id=u&&await u.id();if(!d||!id)return;db=d;uid=id;d.collection('data/users/'+id).onSnapshot(s=>{col=s.docs.map(x=>x.data()).filter(x=>x&&x.k&&x.q>0);drawCol()},()=>{$('col').insertAdjacentHTML('afterbegin','<p class="msg">Collection injoignable pour le moment. Recharge la page.</p>')})})}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({q:$('q').value,y:$('fy').value,t:$('ft').value,c:cur&&!cur.ex?[cur.c[0],cur.c[1]]:null,v:cur?.v}));
 if(hot?.ready)hot.ready(start);else start(hot?.data);

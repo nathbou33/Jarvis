@@ -4,7 +4,16 @@ Reconnaît une carte Topps Turbo Attax F1 à partir d'une photo, donne son nivea
 
 ## Utiliser
 
-La reconnaissance photo et la recherche des prix du jour utilisent Claude : elles marchent quand la page est ouverte comme artefact sur claude.ai. Ailleurs (`python3 -m http.server`), la recherche manuelle, les raretés, les prix relevés et la collection fonctionnent (collection gardée dans le navigateur).
+Deux façons d'ouvrir la même page :
+
+- **Site hébergé (GitHub Pages, Safari)** : sans compte. La photo est lue sur le téléphone par Tesseract (`ocr/`), puis croisée avec le petit numéro tapé à la main. Mesuré sur 19 vraies photos de cartes : avec le numéro, 17 bonnes en premier et 2 dans la liste proposée ; avec la photo seule, 4 bonnes en premier et 3 dans la liste.
+- **Artefact claude.ai** : Claude lit la photo et peut chercher les prix du jour. La collection est gardée dans le compte.
+
+Sur le site hébergé, la collection est gardée dans le navigateur de l'appareil.
+
+Mise en ligne : Settings, Pages, « Deploy from a branch », choisir la branche et `/ (root)`. Adresse : `https://nathbou33.github.io/Jarvis/turbo-attax/`.
+
+`ocr/` contient Tesseract.js 5.1.1 et son cœur (Apache 2.0) et les données anglaises (MIT), copiés sans modification.
 
 ## Données (`data/`)
 
@@ -29,4 +38,4 @@ Ajouter un prix : une ligne dans `prices.json` avec sa source, puis `python3 too
 
 ## Tests
 
-`python3 tools/check_data.py` puis `node tools/test_app.js mobile` et `node tools/test_app.js bureau` (Playwright, Claude simulé).
+`python3 tools/check_data.py` puis `node tools/test_app.js mobile` et `node tools/test_app.js bureau` (Playwright, Claude simulé), et `node tools/test_site.js` (version hébergée, sans Claude).
